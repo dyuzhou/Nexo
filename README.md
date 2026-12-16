@@ -1,293 +1,181 @@
 <p align="center">
-  <img src="assets/icon.png" width="80" />
+  <img src="public/nexo-logo.svg" width="76" alt="Nexo Logo" />
 </p>
 
-<h1 align="center">Skills Manager</h1>
+<h1 align="center">Nexo</h1>
 
 <p align="center">
-  One app to manage AI agent skills across all your coding tools.
-</p>
-
-<p align="center">
-  <strong><a href="https://skillsmanager.dev">skillsmanager.dev</a></strong>
+  An open-source desktop hub to manage, organize, and sync AI agent skills, MCP servers, rules, prompts, and tools across multiple AI agents.
 </p>
 
 <p align="center">
-  🎬 <a href="https://www.youtube.com/watch?v=DJ9RIX8nbow">1.5-min intro (YouTube)</a>
+  <a href="./README.zh-CN.md">中文文档</a>
   &nbsp;·&nbsp;
-  <a href="https://www.youtube.com/watch?v=SNVD5ZN6QPE">Full walkthrough (9 min)</a>
+  <a href="https://github.com/dyuzhou/Nexo">GitHub</a>
   &nbsp;·&nbsp;
-  <a href="https://www.bilibili.com/video/BV1cdpc6PExG/">视频介绍 (Bilibili)</a>
+  <a href="https://github.com/dyuzhou/Nexo/issues">Issues</a>
 </p>
 
-<p align="center">
-  <a href="./README.zh-CN.md">中文说明</a>
-  &nbsp;·&nbsp;
-  <a href="https://x.com/JayTL00">@JayTL00 on X</a>
-  &nbsp;·&nbsp;
-  <a href="https://buymeacoffee.com/jaytl">Buy me a coffee</a>
-</p>
+---
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/23290?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-23290" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/23290" alt="xingkongliang%2Fskills-manager | Trendshift" width="250" height="55"/></a>
-</p>
+## Preview
 
-<p align="center">
-  <a href="https://skills.sh/xingkongliang/skills-manager"><img src="https://skills.sh/b/xingkongliang/skills-manager" alt="manage-skills on skills.sh" /></a>
-</p>
+<p align="center"><strong>Overview — Discovered Agents &amp; Pending Actions</strong></p>
+<p align="center"><img src="assets/demo/overview.png" width="840" alt="Nexo Overview" /></p>
 
-<p align="center">
-  <img src="assets/demo/library.png" width="800" alt="Skills Manager Library" />
-</p>
+<p align="center"><strong>Skills Library — Presets, Tags &amp; Per-Agent Deployment</strong></p>
+<p align="center"><img src="assets/demo/library.png" width="840" alt="Nexo Skills Library" /></p>
 
-<p align="center"><strong>Install Skills — Marketplace</strong></p>
-<p align="center"><img src="assets/demo/install-skills.png" width="800" alt="Install Skills Marketplace" /></p>
+<p align="center"><strong>Agent Management — Live Disk State, Paths &amp; Custom Agents</strong></p>
+<p align="center"><img src="assets/demo/agents.png" width="840" alt="Nexo Agent Management" /></p>
 
-<p align="center"><strong>Global Workspace</strong></p>
-<p align="center"><img src="assets/demo/global-workspace.png" width="800" alt="Global Workspace" /></p>
+<p align="center"><strong>Discovery &amp; Adoption — Scan, Deduplicate &amp; Safe Copy</strong></p>
+<p align="center"><img src="assets/demo/discover.png" width="840" alt="Nexo Discovery and Adoption" /></p>
 
-<p align="center"><strong>Agent Workspace</strong></p>
-<p align="center"><img src="assets/demo/agent-workspace.png" width="800" alt="Agent Workspace" /></p>
+<p align="center"><strong>Project Workspaces — Repository Sync &amp; Quick Actions</strong></p>
+<p align="center"><img src="assets/demo/projects.png" width="840" alt="Nexo Project Workspaces" /></p>
 
-<p align="center"><strong>Project Workspace</strong></p>
-<p align="center"><img src="assets/demo/project-workspace.png" width="800" alt="Project Workspace" /></p>
-
-<p align="center"><strong>Backup & Multi-Device Sync</strong></p>
-<p align="center"><img src="assets/demo/backup.png" width="800" alt="Backup and multi-device sync" /></p>
+<p align="center"><strong>Backup &amp; Multi-Device Sync</strong></p>
+<p align="center"><img src="assets/demo/backup.png" width="840" alt="Nexo Backup and Sync" /></p>
 
 <p align="center"><strong>Settings</strong></p>
-<p align="center"><img src="assets/demo/settings.png" width="800" alt="Settings" /></p>
+<p align="center"><img src="assets/demo/settings.png" width="840" alt="Nexo Settings" /></p>
 
-## Features
+---
 
-<p align="center">
-  <img src="assets/diagram-concept-map.png" width="640" alt="Concept map: Library, Preset, Global Workspace, Project Workspace, Agent" />
-</p>
+## Core Architecture & Features
 
-- **Unified skill library** — Install skills from Git repos, local folders, `.zip` / `.skill` archives, or the [skills.sh](https://skills.sh) marketplace. Everything goes into one central repo, which defaults to `~/.skills-manager` and can be customized in **Settings**.
-- **Marketplace** — Browse popular skills from the marketplace and find them with keyword search.
-- **Your agents can manage skills** — Claude Code, Codex, Grok Build and the rest can install a skill, deploy it to another agent, or report what is where, by driving Skills Manager instead of writing into an agent's folder behind its back — so sources, presets, update tracking and per-agent state stay intact. The Dashboard sets this up in one click; see [Let your agents manage skills](#let-your-agents-manage-skills).
-- **Presets** — Group skills into named presets. In any workspace, click a preset pill to instantly activate or deactivate all its skills for the current agent scope. Applying a preset is a one-time copy, not a live sync. The sidebar lists all presets for quick access.
-- **Global Workspace** — Each agent gets its own page listing every skill in its global folder — including ones installed outside Skills Manager — so the view always reflects what the agent actually sees. Add or remove skills per agent, or use the All Agents overview to manage every installed agent at once.
-- **Project Workspaces** — View and manage project-local skill folders for supported agents, compare them with your central library, and sync changes in either direction. Supports nested skill directories and per-agent assignment when exporting.
-- **Linked Workspaces** — Point to any directory as a skills root — useful for skills that live outside the default agent paths. Managed as a standalone workspace without participating in global preset sync.
-- **Multi-tool sync** — Sync skills to any supported tool via symlink or copy with a single click. Every skill card shows an agent icon badge per enabled agent — click a badge to install or remove that skill for that agent right from the card, with the badge reflecting live sync state.
-- **Add from Library sheet** — In any workspace, click **+ Add Skills** to open a unified picker: search your central library, toggle target agents with always-visible chips (with select-all/clear), and batch-add multiple skills in one click.
-- **Batch operations** — Multi-select skills for bulk enable/disable, export, or delete. Project Workspaces also support bulk enable/disable for project-local skills.
-- **Skill tagging and filters** — Tag skills, use tags to group similar skills, and filter by source or tag — including an **Untagged** pill to quickly find skills missing labels.
-- **Update tracking** — Check for upstream updates on Git-based skills; re-import local ones.
-- **Skill preview and source inspection** — Read `SKILL.md` / `README.md`, inspect source metadata, and compare local content with the upstream version inside the app.
-- **Custom tools** — Add your own agents/tools with custom skills directories, or override the default path for any built-in tool.
-- **Backup & multi-device sync** — Connect a private GitHub repository with one sign-in (or any Git remote), and the app backs your library up automatically and keeps all connected devices in sync. Merges are skill-aware — a rename on one machine combines cleanly with an edit on another — and true conflicts never block: your local version stays put until you choose keep mine / use remote / keep both. Snapshot versions are restorable at any time.
-- **Activity log & Export Logs** — Install / remove / update / sync operations are recorded locally. Use **Settings → Export Logs** to bundle recent logs and activity history into a single zip for easier issue reports.
-- **Flexible app settings** — Configure repo path, sync mode, theme, text size, language, tray behavior, proxy, Git remote, update checks, and the order agents appear throughout the app — all in one place.
-- **In-app updates** — The app tells you when a new version is out and installs it for you on macOS and Windows. Nothing downloads or installs on its own: checking only notifies, and installing and restarting each take a click.
+Nexo follows a **disk-first, central-hub** model built on top of a Tauri 2 + Rust + React 19 architecture (forked from [`xingkongliang/skills-manager`](https://github.com/xingkongliang/skills-manager) under the MIT license). Complexity around directory layouts, symlinks, junctions, hash verification, and conflict detection stays inside the engine, while the UI stays clean and action-oriented.
 
-## Install
+### 1. Five-Entry Navigation & Design System
+- **Meta × Apple HIG Design System**: Borderless luminance hierarchy (`#18191A` canvas, `#242526` panels, `#3A3B3C` elevated states, `#1877F2` brand blue) paired with translucent glass toolbars (`.app-glass`) and restrained typography.
+- **Streamlined Primary Sidebar**: Five primary entries — **Overview** (`/`), **Skills** (`/my-skills`), **Agents** (`/global-workspace`), **Projects** (`/projects`), and **Settings** (`/settings`) — plus quick access to **Presets**, **Linked Projects**, **Import Skills**, **Backup**, **Command Palette (`⌘K`)**, **Theme Toggle**, and the **GitHub** repository.
 
-### macOS
+### 2. Overview & Pending Triage (`/`)
+- Compact 4-cell clickable status strip showing **Agents Discovered**, **Managed in Hub**, **Unmanaged on Disk**, and **Broken / Diverged**.
+- Actionable **Pending Actions** cards that route directly to **Discovery & Adoption** (`/install?tab=discover`) or the **Sync Center** modal for one-click link repair.
+- Live list of discovered Agents with on-disk counts, deployment method (`symlink` / `copy`), and **Recent Operations** audit feed.
 
-Install with [Homebrew](https://brew.sh):
+### 3. Unified Discovery & Installation (`/install`)
+- **Discover & Adopt (`?tab=discover`)**: Guided 4-step workflow (**Scan → Review & Conflicts → Backup & Preview → Verified**). Automatically scans local Agent directories, computes directory content hashes, classifies exact duplicates vs. name conflicts, creates a safety snapshot before writing, and copies skills into the central repository by default (optional opt-in link-back after hash verification).
+- **Marketplace (`skills.sh`)**: Browse Hot, Trending, and All-Time leaderboards with keyword and source filtering.
+- **Local & Git Import**: Import folders containing `SKILL.md`, `.zip` / `.skill` archives, or clone Git repositories with multi-skill preview.
 
-```bash
-brew install --cask skills-manager
+### 4. Skills Library & Sync Center (`/my-skills`)
+- **Decluttered Toolbar**: Sticky glass toolbar with search, preset membership tabs (`All` / `Enabled` / `Available`), collapsible **Filters** drawer (source filter, source picker, tag pills), view switchers (Grid / List / Group by Source), and multi-select mode.
+- **Presets**: Organize skills into reusable groups (e.g., **Writing & Editorial** with `humanizer`, **Software Engineering** with `ponytial`) and activate/deactivate them across target agents.
+- **Sync Center**: Preview cross-agent deployment plans, detect blocked unmanaged directories without silent overwrite, batch-deploy or uninstall skills, and inspect/repair broken symlinks or diverged copies.
+
+### 5. Unified Agent Management (`/global-workspace` & `/lobster-workspace`)
+- Single source of truth for **Coding Agents** and **Personal Assistants** (OpenClaw, Hermes Agent, etc.) via an inline segmented switcher.
+- Live filesystem discovery status (`Discovered · Ready`, `Detected · No skills dir`, `Custom path`, `Not installed`), on-disk / managed / unmanaged / anomaly counts, drag-to-reorder, inline global & project path editing, custom Agent creation with icon picker, and per-agent workspace drill-down.
+
+### 6. Project Workspaces (`/projects` & `/project/:id`)
+- Manage repository-level Agent skill directories and standalone **Linked Workspaces**.
+- Compare project skill hashes against the central hub (`In sync`, `Project newer`, `Center newer`, `Diverged`, `Project only`) with quick **Open Folder** and **Review Sync / Open Workspace** card actions.
+
+### 7. Backup & Multi-Device Sync (`/backup`)
+- Git-backed snapshots with skill-aware merging, conflict resolution (**keep mine / use remote / keep both**), and one-click rollback.
+
+---
+
+## Supported Agents
+
+56 built-in Agent adapters are supported out of the box, including:
+
+`Claude Code` · `Cursor` · `Codex` · `GitHub Copilot` · `Gemini CLI` · `Windsurf` · `OpenCode` · `Cline` · `Roo Code` · `Antigravity` · `Goose` · `GitLab Duo` · `OpenHands` · `Continue` · `Qwen Code` · `Kilo Code` · `Amp` · `Kiro CLI` · `Droid` · `TRAE IDE` · `Warp` · `Qoder` · `CodeBuddy` · `MiniMax Code` · `OpenClaw` · `Hermes Agent`
+
+You can also register custom Agents with custom global and project-relative skills directories directly from the **Agents** page.
+
+---
+
+## Tech Stack & Repository Structure
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 3 |
+| Desktop Shell | Tauri 2 |
+| Core Engine | Rust (`tool_adapters`, `scanner`, `installer`, `sync_engine`, `project_scanner`, `skill_store`) |
+| Persistence | SQLite (`rusqlite`, schema v10) for desktop; `localStorage` sandbox (`src/lib/webBackend.ts`) for web preview |
+| i18n | `react-i18next` (`en`, `zh`, `zh-TW`, `es`, `ko`) |
+| Testing & Checks | Vitest (`npm test`), ESLint + UI Spec + i18n checks (`npm run lint`) |
+
+```text
+Nexo/
+├── public/
+│   └── nexo-logo.svg          # Nexo brand mark & favicon
+├── src/
+│   ├── components/            # Sidebar, AgentManagementList, ImportWizardPanel, SyncCenterModal, etc.
+│   ├── views/                 # Dashboard, MySkills, WorkspaceView, InstallSkills, ProjectsOverview, Backup, Settings
+│   ├── lib/
+│   │   ├── tauri.ts           # Typed IPC facade (Tauri + Browser Sandbox routing)
+│   │   ├── tauriPlugins.ts    # Safe plugin adapters for desktop & browser environments
+│   │   └── webBackend.ts      # Stateful browser sandbox backend (localStorage)
+│   └── i18n/                  # Locale dictionaries (en.json, zh.json, ...)
+├── src-tauri/                 # Tauri 2 + Rust core & CLI binary
+├── docs/                      # Architecture audit & skill format specs
+└── scripts/                   # check-ui-spec.mjs, check-i18n.mjs, CLI runner
 ```
 
-You can also download the `.dmg` for your Mac from the [latest release](https://github.com/xingkongliang/skills-manager/releases/latest).
+---
 
-### Windows and Linux
+## Roadmap
 
-Download the installer for your platform from the [latest release](https://github.com/xingkongliang/skills-manager/releases/latest): `.exe` or `.msi` for Windows, and `.AppImage`, `.deb`, or `.rpm` for Linux (x64 and arm64).
+Nexo is currently focused on cross-agent **Skills** management, discovery, and safe synchronization. Next planned milestones expand the central hub architecture to cover:
+- **MCP Servers** configuration & cross-agent sync
+- **Rules & System Prompts** unified library
+- **Custom Tools** registry across Coding & Personal Assistant Agents
 
-On Windows you can also install with [Scoop](https://scoop.sh):
-
-```powershell
-scoop bucket add extras
-scoop install extras/skills-manager
-```
-
-Every installer ships the CLI inside the app — see [Where the binary lives](#where-the-binary-lives).
-
-## Quick Start
-
-1. Install skills from local folders, Git repositories, archives, or the marketplace.
-2. Open **Global Workspace** from the sidebar and pick an agent (e.g. Claude Code).
-3. Click a **Preset** pill to activate its skills for that agent, or use **+ Add Skills** to pick from your library and toggle target agents inline. Active presets show a ✓; partial installs show a count badge.
-4. To manage project-local skills, open a **Project Workspace** and use the same preset pills or the **+ Add Skills** picker with its multi-agent target selector.
-5. Configure agent paths, custom tools, theme, language, proxy, and Git preferences in **Settings**.
-6. If you want history or multi-machine sync, open **Backup** in the sidebar and click **Sign in with GitHub** — backup and cross-device sync run automatically from then on.
-
-## Let your agents manage skills
-
-Claude Code, Codex, Grok Build and the rest can install a skill, deploy it to another agent, or report what is where — by driving Skills Manager rather than writing into an agent's folder behind its back. That is what keeps source metadata, preset membership, update tracking and cross-agent deployment state intact.
-
-The Dashboard offers a one-time setup: pick the agents that should be able to do it, and the app installs the [`manage-skills`](skills/manage-skills/SKILL.md) skill and deploys it to exactly those. Afterwards it is an ordinary library skill — adding or removing an agent is the agent badge row on its own card. No PATH setup is involved: the app publishes a copy of its CLI where agents look for it.
-
-It is also an ordinary published skill, so it can be installed without the app:
-
-```bash
-npx skills add xingkongliang/skills-manager
-```
-
-## Backup & Multi-Device Sync
-
-The **Backup** page (sidebar) keeps your skill library versioned in a Git repository. One device gets versioned backup with restorable snapshots; several devices connected to the same repository stay in sync with each other automatically. The remote stays a plain Git repository — you can `git clone` it anywhere, no lock-in.
-
-### Connect
-
-- **Sign in with GitHub** (recommended): an 8-digit device-flow sign-in creates a private `skills-manager-backup` repository for you. The token is stored in the OS keychain — never in files or the repo config.
-- **Advanced**: paste any Git URL (HTTPS + PAT, SSH, self-hosted) under **Settings → Git Sync Configuration**.
-- On a new machine with an empty library, the first launch asks: **start fresh, or restore from a backup?**
-
-### How syncing works
-
-- **Automatic**: local changes are committed and pushed in the background a couple of minutes after you stop editing; updates pushed by your other devices are merged in and pushed back automatically. **Back Up Now** is always available for an immediate run, and every backup in the history shows which device made it.
-- **Skill-aware merging**: changes are merged per skill, not per text line — renaming a skill on one machine combines cleanly with editing its content on another.
-- **Conflicts never block or overwrite**: if the same skill was edited on two devices at once, everything else syncs normally while that skill keeps your local version and appears under **Needs attention** (also badged on its card in the Library). Pick **keep mine / use remote / keep both** — a safety snapshot is taken before any choice is applied, so every decision is undoable.
-- **Snapshots & restore**: manual backups create snapshot versions; open the Backup page history to restore any of them. A restore first saves the current state as its own snapshot.
-
-### What's included
-
-Skills, tags, presets, and per-agent skill toggles are backed up. Secrets (API keys, tokens, proxy settings) and machine-specific wiring never leave the machine. Skills over 100 MB stay local and are excluded from backup automatically (labeled on the Backup page). The SQLite database is not in Git — it stores metadata that is rebuilt from the skill files.
-
-### Disconnecting
-
-The Backup page offers three levels: **disconnect this machine** (other devices and remote data untouched), **revoke the GitHub authorization**, or **delete the remote backup** entirely (routed through GitHub's own type-the-name confirmation).
-
-## Supported Tools
-
-56 agents are supported out of the box, including:
-
-Claude Code · Codex · Grok Build (formerly Cursor) · GitHub Copilot · Gemini CLI · GitLab Duo · OpenCode · OpenClaw · Hermes Agent · OpenHands · Cline · Goose · Windsurf · Continue · Grok Build CLI · Antigravity · Qwen Code · ZCode · Crush · Kilo Code · Roo Code · Amp · Kiro CLI · Droid · TRAE IDE · Warp · Qoder · CodeBuddy · MiniMax Code
-
-**Settings** lists them all, leading with the ones detected on your machine. You can also add custom tools there and manage their skills the same way.
-
-## Tech Stack
-
-| Layer | Tech |
-|-------|------|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
-| Desktop | Tauri 2 |
-| Backend | Rust |
-| Storage | SQLite (`rusqlite`) |
-| i18n | react-i18next |
+---
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20.19+ or 22.12+ (required by Vite 7)
-- Rust 1.77.2 or newer
-- [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
+- **Node.js** `20.19+` or `22.12+`
+- **Rust** `1.77.2+` and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) (only required for desktop & CLI builds)
 
-### Development
+### 1. Web UI Preview (Browser Sandbox Mode)
+
+Runs the full interactive UI in a browser on `http://localhost:3000` backed by `localStorage` — no Rust toolchain required:
+
+```bash
+npm install
+npm run dev
+```
+
+### 2. Desktop App (Tauri 2 + Rust)
 
 ```bash
 npm install
 npm run tauri:dev
 ```
 
-### CLI
-
-The repository includes an agent-friendly CLI built on the same Rust shared core used by the desktop app. Both the CLI and the desktop app go through the same SQLite database, central library, and sync engine.
+### 3. Build & Verification
 
 ```bash
-# Look around
+npm test -- --run     # Run Vitest unit & component tests
+npm run lint          # Run ESLint, UI spec check, and i18n check
+npm run build         # Type-check and build web bundle
+npm run tauri:build   # Build native desktop installer
+npm run cli:build     # Build standalone Rust CLI
+```
+
+### 4. CLI Usage
+
+The Rust CLI shares the same SQLite database, central library, and sync engine as the desktop app:
+
+```bash
 npm run cli -- skills list
-npm run cli -- skills show db
-
-# Install into the library (does NOT deploy to any agent by itself)
 npm run cli -- skills install ./my-skill
-npm run cli -- skills install https://github.com/foo/bar/tree/main/skills/baz
-npm run cli -- skills install vercel-labs/agent-skills@react-best-practices
-npm run cli -- skills install https://www.skills.sh/site/uizze.com/ui-radar # website-synced skill
-
-# Put it into the agents that should have it, then check
-npm run cli -- skills deploy react-best-practices --agent claude_code --agent codex
-npm run cli -- skills status react-best-practices
-
-# Pull upstream changes, and adopt what an agent already has
-npm run cli -- skills check --all
-npm run cli -- skills update --all
+npm run cli -- skills deploy my-skill --agent claude_code --agent codex
 npm run cli -- skills adopt ~/.claude/skills --dry-run
+npm run cli -- presets list
 ```
 
-`--help` on any group or subcommand prints the full surface — the groups below
-each carry more than these examples show. `--dry-run` is available on selected
-commands, including `skills deploy/undeploy/sync/remove/adopt` and
-`presets deploy/undeploy/delete`; check each subcommand's help before using it.
-`skills remove` requires `--yes` for actual deletion.
+---
 
-Available command groups:
-- `repo` — inspect or change the configured base directory
-- `agents` (`tools` alias) — list agents, globally enable or disable them, and add custom agents (`add-custom`)
-- `skills` — manage the central library and real per-agent deployments (`deploy / undeploy / status`)
-- `presets` — create, update, delete, organize, deploy, undeploy, and inspect presets
-- `git` — operate on the git-backed `skills/` repository (`clone`, `pull`, `push`, `commit`, `versions`, `restore`)
+## Acknowledgements & License
 
-Extra flags:
-- `--skills-root <path>` — operate on a cloned/exported skills repo directly instead of the local app default. The manager's state (DB, presets, cache, logs) lives in `~/.skills-manager/external/<name>-<hash>/`, namespaced by the canonical path of the skills root, so the external checkout itself stays clean.
-- `--json` — machine-readable output for scripts/agents. Failures print `{"ok": false, "code": …, "message": …}` on stderr with a non-zero exit. A deployment refused because the target is not ours carries the paths as data (`code: "TARGET_CONFLICT"`, `details.conflicts[].path`) so a caller can name the directory in the way instead of quoting a sentence.
-
-```bash
-npm run -s cli -- --skills-root /path/to/my-skills --json skills list
-```
-
-#### Agents inside WSL
-
-The Windows app cannot create links inside WSL, so it can only copy skills there. If your agents live in WSL, run the Linux CLI inside WSL instead — it keeps its own library there and deploys with real symlinks:
-
-```bash
-mkdir -p ~/.local/bin && curl -L -o ~/.local/bin/skills-manager-cli \
-  https://github.com/xingkongliang/skills-manager/releases/latest/download/skills-manager-cli-Linux-x64
-chmod +x ~/.local/bin/skills-manager-cli
-export PATH="$HOME/.local/bin:$PATH"
-skills-manager-cli agents add-custom hermes-work --path ~/.hermes/profiles/work/skills
-skills-manager-cli skills install ./my-skill
-skills-manager-cli skills deploy my-skill --agent hermes-work
-```
-
-#### Where the binary lives
-
-At startup the app publishes a copy of its own CLI to `~/.skills-manager/bin/skills-manager-cli`, always matching the running app, so agents can find it without anything on your PATH. A `.version` stamp beside it is written only after the copy is verified and removed before each republish, so a copy that failed — a binary held open on Windows, say — is never presented as usable.
-
-Putting the CLI on your *own* PATH, for typing commands yourself, is separate:
-
-```bash
-npm run cli:install
-# equivalent to:
-# cargo install --path src-tauri --bin skills-manager-cli --locked --force
-```
-
-This drops the binary at `~/.cargo/bin/skills-manager-cli`. Re-run after pulling updates to refresh it.
-
-Official releases also publish standalone CLI binaries for macOS arm64/x64, Windows x64, and Linux x64. Download the matching `skills-manager-cli-*` asset, make it executable on macOS/Linux, and place it on PATH.
-
-#### Concurrent use with the desktop app
-
-The CLI and desktop app share the same SQLite database and repository lock. The app's filesystem watcher normally refreshes after CLI metadata or deployment changes. If the app was suspended while a command ran, trigger one manual refresh.
-
-### Build
-
-```bash
-npm run tauri:build
-npm run cli:build
-```
-
-## Troubleshooting
-
-**macOS refuses to open the app.** Releases from **v1.29.0** onward are signed with an Apple Developer ID certificate and notarized, so they open normally. If you see "Apple could not verify…" or "App is damaged", you are on v1.28.5 or older — upgrading is the fix. (Upgrading changes the code signature, so macOS may ask once more for the `skills-manager-git-backup` keychain entry; click **Always Allow**.)
-
-Anything else — [open an issue](https://github.com/xingkongliang/skills-manager/issues), and attach the bundle from **Settings → Export Logs**.
-
-## Star History
-
-<p align="center">
-  <a href="https://github.com/xingkongliang/star-history-svg">
-    <img src="assets/star-history.svg" width="800" alt="Star History chart for xingkongliang/skills-manager" />
-  </a>
-</p>
-
-## License
-
-MIT
+- Built upon [`xingkongliang/skills-manager`](https://github.com/xingkongliang/skills-manager) (MIT).
+- Licensed under the [MIT License](./LICENSE).
