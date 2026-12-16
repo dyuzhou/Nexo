@@ -21,25 +21,25 @@
 ## Preview
 
 <p align="center"><strong>Overview — Discovered Agents &amp; Pending Actions</strong></p>
-<p align="center"><img src="assets/demo/overview.png" width="840" alt="Nexo Overview" /></p>
+<p align="center"><img src="assets/demo/en/overview.png" width="840" alt="Nexo Overview" /></p>
 
 <p align="center"><strong>Skills Library — Presets, Tags &amp; Per-Agent Deployment</strong></p>
-<p align="center"><img src="assets/demo/library.png" width="840" alt="Nexo Skills Library" /></p>
+<p align="center"><img src="assets/demo/en/library.png" width="840" alt="Nexo Skills Library" /></p>
 
 <p align="center"><strong>Agent Management — Live Disk State, Paths &amp; Custom Agents</strong></p>
-<p align="center"><img src="assets/demo/agents.png" width="840" alt="Nexo Agent Management" /></p>
+<p align="center"><img src="assets/demo/en/agents.png" width="840" alt="Nexo Agent Management" /></p>
 
 <p align="center"><strong>Discovery &amp; Adoption — Scan, Deduplicate &amp; Safe Copy</strong></p>
-<p align="center"><img src="assets/demo/discover.png" width="840" alt="Nexo Discovery and Adoption" /></p>
+<p align="center"><img src="assets/demo/en/discover.png" width="840" alt="Nexo Discovery and Adoption" /></p>
 
 <p align="center"><strong>Project Workspaces — Repository Sync &amp; Quick Actions</strong></p>
-<p align="center"><img src="assets/demo/projects.png" width="840" alt="Nexo Project Workspaces" /></p>
+<p align="center"><img src="assets/demo/en/projects.png" width="840" alt="Nexo Project Workspaces" /></p>
 
 <p align="center"><strong>Backup &amp; Multi-Device Sync</strong></p>
-<p align="center"><img src="assets/demo/backup.png" width="840" alt="Nexo Backup and Sync" /></p>
+<p align="center"><img src="assets/demo/en/backup.png" width="840" alt="Nexo Backup and Sync" /></p>
 
 <p align="center"><strong>Settings</strong></p>
-<p align="center"><img src="assets/demo/settings.png" width="840" alt="Nexo Settings" /></p>
+<p align="center"><img src="assets/demo/en/settings.png" width="840" alt="Nexo Settings" /></p>
 
 ---
 
