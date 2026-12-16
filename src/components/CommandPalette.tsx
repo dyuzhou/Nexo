@@ -70,8 +70,13 @@ export function CommandPalette() {
         close();
       }
     };
+    const onOpenEvent = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("agent-hub:open-command-palette", onOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("agent-hub:open-command-palette", onOpenEvent);
+    };
   }, [open, close]);
 
   useEffect(() => {
@@ -156,6 +161,20 @@ export function CommandPalette() {
         run: () => navigate("/my-skills"),
       },
       {
+        id: "action:agents",
+        kind: "action",
+        label: t("sidebar.globalWorkspace"),
+        icon: <ArrowRight className="h-3.5 w-3.5" />,
+        run: () => navigate("/global-workspace"),
+      },
+      {
+        id: "action:projects",
+        kind: "action",
+        label: t("sidebar.projects"),
+        icon: <Folder className="h-3.5 w-3.5" />,
+        run: () => navigate("/projects"),
+      },
+      {
         id: "action:install",
         kind: "action",
         label: t("sidebar.installSkills"),
@@ -167,7 +186,7 @@ export function CommandPalette() {
         kind: "action",
         label: t("commandPalette.scanImport"),
         icon: <FolderOpen className="h-3.5 w-3.5" />,
-        run: () => navigate("/install?tab=local"),
+        run: () => navigate("/install?tab=discover"),
       },
       {
         id: "action:settings",

@@ -1,0 +1,5 @@
+{
+  "name": "Agent Hub",
+  "description": "Local AI Agent Skills & Capability Control Center — automatically discover agents, adopt unmanaged skills into a central repository, and deploy across coding agents safely.",
+  "requestFramePermissions": []
+}

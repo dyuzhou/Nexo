@@ -19,8 +19,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { writeText as clipboardWriteText } from "@tauri-apps/plugin-clipboard-manager";
+import {
+  safeOpenUrl as openUrl,
+  safeClipboardWriteText as clipboardWriteText,
+} from "../lib/tauriPlugins";
 import { cn, compactHomePath } from "../utils";
 import { getErrorMessage } from "../lib/error";
 import {

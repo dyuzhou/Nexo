@@ -3,57 +3,67 @@
 @tailwind utilities;
 
 @layer base {
-  /* Light theme (default) */
+  /* Light theme (Meta crisp neutral × Apple HIG clarity) */
   :root {
     --app-scale: 1;
-    --color-bg: #FAFAFA;
-    --color-bg-secondary: #F4F4F5;
+    --color-bg: #F0F2F5;
+    --color-bg-secondary: #E8EAEE;
     --color-surface: #FFFFFF;
-    --color-surface-hover: #F4F4F5;
-    --color-surface-active: #E4E4E7;
-    --color-border: #D4D4D8;
-    --color-border-subtle: #E4E4E7;
-    --color-border-faint: #EEEEF0;
-    --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04);
-    --shadow-card-hover: 0 4px 12px rgba(24, 24, 27, 0.07);
-    --color-text-primary: #18181B;
-    --color-text-secondary: #27272A;
-    --color-text-tertiary: #52525B;
-    --color-text-muted: #71717A;
-    --color-text-faint: #8B8B94;
-    --color-accent: #059669;
-    --color-accent-light: #10B981;
-    --color-accent-dark: #047857;
-    --color-accent-bg: rgba(5,150,105,0.08);
-    --color-accent-border: rgba(5,150,105,0.25);
-    --color-danger: #DC2626;
-    --color-danger-bg: rgba(220,38,38,0.08);
+    --color-surface-hover: #F2F3F5;
+    --color-surface-active: #E4E6EB;
+    --color-glass: rgba(255, 255, 255, 0.78);
+    --color-border: rgba(0, 0, 0, 0.10);
+    --color-border-subtle: rgba(0, 0, 0, 0.06);
+    --color-border-faint: rgba(0, 0, 0, 0.04);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.08);
+    --color-text-primary: #050505;
+    --color-text-secondary: #1C1E21;
+    --color-text-tertiary: #4B4F56;
+    --color-text-muted: #65676B;
+    --color-text-faint: #8A8D91;
+    --color-accent: #1877F2;
+    --color-accent-light: #1877F2;
+    --color-accent-dark: #166FE5;
+    --color-accent-bg: rgba(24, 119, 242, 0.10);
+    --color-accent-border: rgba(24, 119, 242, 0.28);
+    --color-success: #31A24C;
+    --color-success-bg: rgba(49, 162, 76, 0.12);
+    --color-warning: #D97706;
+    --color-warning-bg: rgba(217, 119, 6, 0.12);
+    --color-danger: #E41E3F;
+    --color-danger-bg: rgba(228, 30, 63, 0.10);
   }
 
-  /* Dark theme */
+  /* Dark theme (Meta × Apple HIG luminance hierarchy) */
   .dark {
-    --color-bg: #0C0C0F;
-    --color-bg-secondary: #0F0F13;
-    --color-surface: #131317;
-    --color-surface-hover: #17171E;
-    --color-surface-active: #1E1E28;
-    --color-border: #222229;
-    --color-border-subtle: #1C1C22;
-    --color-border-faint: #18181E;
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.45);
-    --color-text-primary: #F4F4F5;
-    --color-text-secondary: #D4D4D8;
-    --color-text-tertiary: #A1A1AA;
-    --color-text-muted: #8E8E96;
-    --color-text-faint: #71717A;
-    --color-accent: #10B981;
-    --color-accent-light: #34D399;
-    --color-accent-dark: #059669;
-    --color-accent-bg: rgba(16,185,129,0.08);
-    --color-accent-border: rgba(16,185,129,0.25);
-    --color-danger: #EF4444;
-    --color-danger-bg: rgba(239,68,68,0.08);
+    --color-bg: #18191A;
+    --color-bg-secondary: #1E1F21;
+    --color-surface: #242526;
+    --color-surface-hover: #2F3031;
+    --color-surface-active: #3A3B3C;
+    --color-glass: rgba(36, 37, 38, 0.72);
+    --color-border: rgba(255, 255, 255, 0.12);
+    --color-border-subtle: rgba(255, 255, 255, 0.08);
+    --color-border-faint: rgba(255, 255, 255, 0.05);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.38);
+    --color-text-primary: #E4E6EB;
+    --color-text-secondary: #E4E6EB;
+    --color-text-tertiary: #B0B3B8;
+    --color-text-muted: #B0B3B8;
+    --color-text-faint: #8A8D91;
+    --color-accent: #1877F2;
+    --color-accent-light: #4599FF;
+    --color-accent-dark: #166FE5;
+    --color-accent-bg: rgba(24, 119, 242, 0.15);
+    --color-accent-border: rgba(24, 119, 242, 0.35);
+    --color-success: #42B72A;
+    --color-success-bg: rgba(66, 183, 42, 0.15);
+    --color-warning: #F7B928;
+    --color-warning-bg: rgba(247, 185, 40, 0.15);
+    --color-danger: #FA3E3E;
+    --color-danger-bg: rgba(250, 62, 62, 0.14);
   }
 
   /* System preference fallback (when no .dark class and user chose "system") */
@@ -86,7 +96,7 @@
   }
 
   .app-page {
-    @apply mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-6 pb-8;
+    @apply mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-5 pb-8;
   }
 
   .app-page-narrow {
@@ -94,7 +104,7 @@
   }
 
   .app-page-header {
-    @apply border-b border-border-subtle pb-4;
+    @apply border-b border-border-subtle pb-3.5;
   }
 
   .app-page-title {
@@ -102,66 +112,71 @@
   }
 
   .app-page-subtitle {
-    @apply mt-1.5 text-[13px] leading-5 text-muted;
+    @apply mt-1 text-[13px] leading-5 text-muted;
   }
 
   .app-section-title {
-    @apply text-[12px] font-semibold uppercase tracking-[0.08em] text-muted;
+    @apply text-[12px] font-semibold uppercase tracking-[0.06em] text-faint;
   }
 
+  /* Borderless luminance surface: relies on background contrast + subtle hairline */
   .app-panel {
-    @apply rounded-xl border border-border-subtle bg-surface;
+    @apply rounded-xl border border-border-faint bg-surface shadow-card;
   }
 
   .app-panel-muted {
-    @apply rounded-xl border border-border-subtle bg-bg-secondary;
+    @apply rounded-xl border border-border-faint bg-bg-secondary;
+  }
+
+  .app-glass {
+    @apply rounded-xl border border-border-subtle bg-glass backdrop-blur-md;
   }
 
   .app-toolbar {
-    @apply flex flex-wrap items-center justify-between gap-3;
+    @apply flex flex-wrap items-center justify-between gap-2.5;
   }
 
   .app-toolbar-segmented {
-    @apply h-10;
+    @apply h-9;
   }
 
   .app-toolbar-button {
-    @apply inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg text-[13px] font-medium transition-colors outline-none;
+    @apply inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg text-[13px] font-medium transition-colors outline-none;
   }
 
   .app-toolbar-button-secondary {
-    @apply border border-border-subtle bg-surface px-2.5 text-muted hover:bg-surface-hover hover:text-secondary;
+    @apply border border-border-subtle bg-surface px-3 text-tertiary hover:bg-surface-hover hover:text-primary;
   }
 
   .app-toolbar-button-primary {
-    @apply border border-accent-border bg-accent-dark px-3 text-white hover:bg-accent;
+    @apply bg-accent px-3.5 text-white hover:bg-accent-dark;
   }
 
   .app-input {
-    @apply h-10 rounded-lg border border-border-subtle bg-surface px-3 text-[13px] text-secondary outline-none transition-colors placeholder:text-faint focus:border-border;
+    @apply h-9 rounded-lg border border-border-subtle bg-surface px-3 text-[13px] text-secondary outline-none transition-colors placeholder:text-faint focus:border-accent-border;
   }
 
   .app-segmented {
-    @apply flex rounded-lg border border-border-subtle bg-surface p-0.5;
+    @apply flex rounded-lg border border-border-faint bg-surface p-0.5;
   }
 
   .app-segmented-button {
-    @apply whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-medium text-muted transition-colors outline-none hover:text-tertiary;
+    @apply whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium text-muted transition-colors outline-none hover:text-primary;
   }
 
   .app-segmented-button-active {
-    @apply bg-surface-active text-secondary;
+    @apply bg-surface-active text-primary;
   }
 
   .app-button-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-accent-border bg-accent-dark px-4 py-2.5 text-[13px] font-medium text-white transition-colors outline-none hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white transition-colors outline-none hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .app-button-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-2.5 text-[13px] font-medium text-secondary transition-colors outline-none hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-2 text-[13px] font-medium text-secondary transition-colors outline-none hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .app-badge {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2.5 py-1 text-[12px] font-medium text-tertiary;
+    @apply inline-flex items-center gap-1.5 rounded-full bg-surface-hover px-2.5 py-0.5 text-[12px] font-medium text-tertiary;
   }
 }

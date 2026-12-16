@@ -13,6 +13,7 @@ export default {
         surface: 'var(--color-surface)',
         'surface-hover': 'var(--color-surface-hover)',
         'surface-active': 'var(--color-surface-active)',
+        glass: 'var(--color-glass)',
         border: 'var(--color-border)',
         'border-subtle': 'var(--color-border-subtle)',
         'border-faint': 'var(--color-border-faint)',
@@ -22,6 +23,14 @@ export default {
           dark: 'var(--color-accent-dark)',
           bg: 'var(--color-accent-bg)',
           border: 'var(--color-accent-border)',
+        },
+        success: {
+          DEFAULT: 'var(--color-success)',
+          bg: 'var(--color-success-bg)',
+        },
+        warning: {
+          DEFAULT: 'var(--color-warning)',
+          bg: 'var(--color-warning-bg)',
         },
         danger: {
           DEFAULT: 'var(--color-danger)',

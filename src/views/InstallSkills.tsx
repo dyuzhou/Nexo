@@ -10,8 +10,6 @@ import {
   Plus,
   FolderUp,
   Loader2,
-  RefreshCw,
-  FolderSearch,
   FolderInput,
   ExternalLink,
   Check,
@@ -20,20 +18,22 @@ import {
   Search,
   X,
   MoreHorizontal,
-  Pencil,
-  Calendar,
+  ScanSearch,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "../utils";
 import { useApp } from "../context/AppContext";
 import * as api from "../lib/tauri";
-import type { ScanResult, SkillsShSkill, BatchImportResult, GitPreviewResult } from "../lib/tauri";
-import { open } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import type { SkillsShSkill, BatchImportResult, GitPreviewResult } from "../lib/tauri";
+import {
+  safeDialogOpen as open,
+  safeOpenUrl as openUrl,
+  safeListen as listen,
+} from "../lib/tauriPlugins";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { listen } from "@tauri-apps/api/event";
 import { StatusBanner } from "../components/StatusBanner";
+import { ImportWizardPanel } from "../components/ImportWizardPanel";
 import { getErrorMessage, getErrorKind } from "../lib/error";
 
 const MARKET_PAGE_SIZE = 24;
@@ -50,7 +50,7 @@ export function InstallSkills() {
   const { refreshPresets, refreshManagedSkills, managedSkills, openSkillDetailById } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"market" | "local" | "git">("market");
+  const [activeTab, setActiveTab] = useState<"discover" | "market" | "local" | "git">("discover");
   const [marketTab, setMarketTab] = useState<"hot" | "trending" | "alltime">("alltime");
   const [marketQuery, setMarketQuery] = useState("");
   const [marketSourceFilter, setMarketSourceFilter] = useState("all");
@@ -69,12 +69,7 @@ export function InstallSkills() {
   const [gitPreviewRepoUrl, setGitPreviewRepoUrl] = useState<string | null>(null);
   const [gitSelections, setGitSelections] = useState<{ rel_path: string; name: string; description: string | null; selected: boolean }[]>([]);
   const [gitConfirmLoading, setGitConfirmLoading] = useState(false);
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
-  const [scanLoading, setScanLoading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [importingPaths, setImportingPaths] = useState<Set<string>>(new Set());
-  const [importingAll, setImportingAll] = useState(false);
-  const [renameEditing, setRenameEditing] = useState<Record<string, string>>({});
   const marketListRef = useRef<HTMLDivElement | null>(null);
   const [sourceOverflowOpen, setSourceOverflowOpen] = useState(false);
   const [sourceOverflowSide, setSourceOverflowSide] = useState<"left" | "right">("left");
@@ -184,45 +179,15 @@ export function InstallSkills() {
 
   useEffect(() => {
     const tab = searchParams.get("tab");
-    if (tab === "market" || tab === "local" || tab === "git") {
+    if (tab === "discover" || tab === "market" || tab === "local" || tab === "git") {
       setActiveTab(tab);
     }
   }, [searchParams]);
 
-  const switchTab = (tab: "market" | "local" | "git") => {
+  const switchTab = (tab: "discover" | "market" | "local" | "git") => {
     setActiveTab(tab);
     setSearchParams({ tab });
   };
-
-  const runScan = useCallback(async () => {
-    setScanLoading(true);
-    setLocalError(null);
-    try {
-      const result = await api.scanLocalSkills();
-      setScanResult(result);
-    } catch (error: unknown) {
-      console.error(error);
-      const message = getErrorMessage(error, t("common.error"));
-      setLocalError(message);
-      toast.error(message);
-    } finally {
-      setScanLoading(false);
-    }
-  }, [t]);
-
-  // Silent variant used after install/import. Never surfaces a toast or
-  // new error state — failure here must not mask the install success.
-  // Clears any stale localError on success so successful operations don't
-  // leave previous error banners behind.
-  const runScanSilent = useCallback(async () => {
-    try {
-      const result = await api.scanLocalSkills();
-      setScanResult(result);
-      setLocalError(null);
-    } catch (error: unknown) {
-      console.warn("silent scan failed:", error);
-    }
-  }, []);
 
   const warnRejected = (results: PromiseSettledResult<unknown>[], label: string) => {
     for (const r of results) {
@@ -293,12 +258,6 @@ export function InstallSkills() {
     return () => { stale = true; };
   }, [activeTab, debouncedMarketQuery, marketReloadKey, marketSearchLimit, marketTab, pruneMarketSearchCache, t]);
 
-  useEffect(() => {
-    if (activeTab === "local" && !scanResult && !scanLoading) {
-      runScan();
-    }
-  }, [activeTab, scanLoading, scanResult, runScan]);
-
   const installLocalSource = async (sourcePath: string) => {
     const name = sourcePath.replace(/\\/g, "/").split("/").pop() || sourcePath;
     const toastId = toast.loading(t("install.toast.installing", { name }));
@@ -316,7 +275,6 @@ export function InstallSkills() {
     const results = await Promise.allSettled([
       refreshPresets(),
       refreshManagedSkills(),
-      runScanSilent(),
     ]);
     warnRejected(results, "post-install refresh");
     toast.success(t("install.toast.success", { name: installed.name }), {
@@ -411,7 +369,6 @@ export function InstallSkills() {
       }
 
       await Promise.all([refreshPresets(), refreshManagedSkills()]);
-      runScan();
     } catch (error: unknown) {
       const message = getErrorMessage(error, t("common.error"));
       setLocalError(message);
@@ -554,52 +511,6 @@ export function InstallSkills() {
     }
   };
 
-  const handleImportDiscovered = async (sourcePath: string, name: string) => {
-    setImportingPaths((prev) => new Set(prev).add(sourcePath));
-    try {
-      try {
-        await api.importExistingSkill(sourcePath, name);
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t("common.error")));
-        return;
-      }
-      toast.success(t("install.scan.importedOne", { name }));
-      const results = await Promise.allSettled([
-        refreshPresets(),
-        refreshManagedSkills(),
-        runScanSilent(),
-      ]);
-      warnRejected(results, "post-import refresh");
-    } finally {
-      setImportingPaths((prev) => {
-        const next = new Set(prev);
-        next.delete(sourcePath);
-        return next;
-      });
-    }
-  };
-
-  const handleImportAllDiscovered = async () => {
-    setImportingAll(true);
-    try {
-      try {
-        await api.importAllDiscovered();
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t("common.error")));
-        return;
-      }
-      toast.success(t("install.scan.importedAll"));
-      const results = await Promise.allSettled([
-        refreshPresets(),
-        refreshManagedSkills(),
-        runScanSilent(),
-      ]);
-      warnRejected(results, "post-import refresh");
-    } finally {
-      setImportingAll(false);
-    }
-  };
-
   const scrollMarketListToTop = () => {
     marketListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -609,8 +520,6 @@ export function InstallSkills() {
     scrollMarketListToTop();
   };
 
-  const scanGroups = scanResult?.groups ?? [];
-  const pendingGroups = scanGroups.filter((group) => !group.imported);
   const sourceOptions = useMemo(
     () => Array.from(new Set(marketSkills.map((skill) => skill.source))),
     [marketSkills]
@@ -729,8 +638,9 @@ export function InstallSkills() {
     <div className="app-page gap-4">
       <div className="app-page-header border-b-0 pb-0">
         <h1 className="app-page-title mb-4">{t("install.title")}</h1>
-        <div className="flex gap-1 border-b border-border-subtle">
+        <div className="flex flex-wrap gap-1 border-b border-border-subtle">
           {[
+            { id: "discover" as const, label: t("install.discoverTab"), icon: ScanSearch },
             { id: "market" as const, label: t("install.browseMarket"), icon: Box },
             { id: "local" as const, label: t("install.localInstall"), icon: UploadCloud },
             { id: "git" as const, label: t("install.gitInstall"), icon: Github },
@@ -742,7 +652,7 @@ export function InstallSkills() {
                 key={tab.id}
                 onClick={() => switchTab(tab.id)}
                 className={cn(
-                  "mr-4 flex items-center gap-1.5 border-b-2 px-1 pb-1.5 text-[13px] font-medium transition-colors outline-none",
+                  "mr-4 flex items-center gap-1.5 border-b-2 px-1 pb-2 text-[13px] font-medium transition-colors outline-none",
                   isActive
                     ? "border-accent text-accent"
                     : "border-transparent text-muted hover:text-tertiary"
@@ -755,6 +665,12 @@ export function InstallSkills() {
           })}
         </div>
       </div>
+
+      {activeTab === "discover" && (
+        <div className="pb-8 animate-in fade-in duration-300">
+          <ImportWizardPanel mode="embedded" />
+        </div>
+      )}
 
       {activeTab === "market" && (
         <div className="animate-in fade-in duration-300">
@@ -1263,199 +1179,24 @@ export function InstallSkills() {
               title={t("common.requestFailed")}
               description={localError}
               actionLabel={t("common.retry")}
-              onAction={runScan}
+              onAction={() => setLocalError(null)}
               tone="danger"
             />
           ) : null}
 
-          <section className="app-panel overflow-hidden">
-            <div className="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5">
-              <div>
-                <h2 className="text-[13px] font-semibold text-secondary">{t("install.scan.title")}</h2>
-                <p className="mt-0.5 text-[13px] text-muted">
-                  {scanResult
-                    ? t("install.scan.summary", {
-                        tools: scanResult.tools_scanned,
-                        skills: scanResult.skills_found,
-                      })
-                    : t("install.scan.initial")}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={runScan}
-                  disabled={scanLoading}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-hover px-3 py-2 text-[13px] font-medium text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
-                >
-                  <RefreshCw className={cn("h-3.5 w-3.5", scanLoading && "animate-spin")} />
-                  {t("install.scan.rescan")}
-                </button>
-                <button
-                  onClick={handleImportAllDiscovered}
-                  disabled={scanLoading || importingAll || pendingGroups.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent-border bg-accent-dark px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent disabled:opacity-50"
-                >
-                  {importingAll ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <DownloadCloud className="h-3.5 w-3.5" />
-                  )}
-                  {t("install.scan.importAll")}
-                </button>
-              </div>
+          <button
+            type="button"
+            onClick={() => switchTab("discover")}
+            className="app-panel flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <ScanSearch className="h-4 w-4 shrink-0 text-accent" />
+              <span className="truncate text-[13px] text-secondary">
+                {t("install.discoverRedirectHint")}
+              </span>
             </div>
-
-            <div className="space-y-4 p-4">
-              {scanLoading ? (
-                <div className="flex items-center justify-center gap-2.5 py-12 text-muted">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-[13px]">{t("install.scan.scanning")}</span>
-                </div>
-              ) : scanResult && scanGroups.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-hover">
-                    <FolderSearch className="h-5 w-5 text-muted" />
-                  </div>
-                  <h3 className="mb-1 text-[13px] font-semibold text-tertiary">
-                    {t("install.scan.noResults")}
-                  </h3>
-                  <p className="text-[13px] text-muted">{t("install.scan.noResultsHint")}</p>
-                </div>
-              ) : (
-                <>
-                  <div className="app-panel-muted overflow-hidden">
-                    {scanGroups.map((group) => {
-                      const [primaryLocation, ...otherLocations] = group.locations;
-                      const primaryPath = primaryLocation?.found_path;
-                      const isImporting = !!primaryPath && importingPaths.has(primaryPath);
-                      const isRenaming = group.name in renameEditing;
-                      const importName = renameEditing[group.name] ?? group.name;
-                      const foundDate = new Date(group.found_at).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      });
-
-                      return (
-                        <article key={group.name} className="border-b border-border-subtle last:border-b-0">
-                          <div className="flex items-start justify-between gap-3 px-3 py-2">
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <div className="flex min-w-0 items-center gap-2">
-                                {isRenaming ? (
-                                  <input
-                                    autoFocus
-                                    value={renameEditing[group.name]}
-                                    onChange={(e) =>
-                                      setRenameEditing((prev) => ({ ...prev, [group.name]: e.target.value }))
-                                    }
-                                    onBlur={() => {
-                                      if (!renameEditing[group.name]?.trim()) {
-                                        setRenameEditing((prev) => {
-                                          const next = { ...prev };
-                                          delete next[group.name];
-                                          return next;
-                                        });
-                                      }
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Escape") {
-                                        setRenameEditing((prev) => {
-                                          const next = { ...prev };
-                                          delete next[group.name];
-                                          return next;
-                                        });
-                                      } else if (e.key === "Enter") {
-                                        (e.target as HTMLInputElement).blur();
-                                      }
-                                    }}
-                                    className="min-w-0 max-w-[220px] rounded-lg border border-accent-border bg-surface px-1.5 py-0.5 text-[13px] font-semibold text-secondary outline-none focus:ring-1 focus:ring-accent"
-                                  />
-                                ) : (
-                                  <h3 className="truncate text-[13px] font-semibold text-secondary">
-                                    {group.name}
-                                  </h3>
-                                )}
-                                {!group.imported && !isRenaming ? (
-                                  <button
-                                    onClick={() =>
-                                      setRenameEditing((prev) => ({ ...prev, [group.name]: group.name }))
-                                    }
-                                    className="shrink-0 rounded-md p-0.5 text-muted transition-colors hover:bg-surface-hover hover:text-secondary"
-                                    title={t("install.scan.rename")}
-                                  >
-                                    <Pencil className="h-3 w-3" />
-                                  </button>
-                                ) : null}
-                                {group.imported ? (
-                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                    <Check className="h-3 w-3" />
-                                    {t("install.scan.imported")}
-                                  </span>
-                                ) : null}
-                                <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-[13px] text-muted">
-                                  {t("install.scan.locations", { count: group.locations.length })}
-                                </span>
-                                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted">
-                                  <Calendar className="h-3 w-3" />
-                                  {foundDate}
-                                </span>
-                              </div>
-
-                              {primaryLocation ? (
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span className="inline-flex shrink-0 rounded-full border border-border-subtle bg-surface px-1.5 py-px text-[13px] font-medium text-tertiary">
-                                    {primaryLocation.tool}
-                                  </span>
-                                  <code className="block min-w-0 truncate text-[13px] text-tertiary">
-                                    {primaryLocation.found_path}
-                                  </code>
-                                </div>
-                              ) : null}
-                            </div>
-
-                            <div className="flex shrink-0 items-start justify-end">
-                              {group.imported ? null : (
-                                <button
-                                  onClick={() => primaryPath && handleImportDiscovered(primaryPath, importName)}
-                                  disabled={!primaryPath || isImporting}
-                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-accent-border bg-accent-dark px-2.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-accent disabled:opacity-50"
-                                >
-                                  {isImporting ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <DownloadCloud className="h-3 w-3" />
-                                  )}
-                                  {t("install.scan.importOne")}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {otherLocations.length > 0 ? (
-                            <div className="border-t border-border-subtle bg-surface/40 px-3 py-1.5">
-                              <div className="space-y-1">
-                                {otherLocations.map((location) => (
-                                  <div key={location.id} className="flex min-w-0 items-center gap-2">
-                                    <span className="inline-flex shrink-0 rounded-full border border-border-subtle bg-surface px-1.5 py-px text-[13px] font-medium text-tertiary">
-                                      {location.tool}
-                                    </span>
-                                    <code className="block min-w-0 truncate text-[13px] text-muted">
-                                      {location.found_path}
-                                    </code>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ) : null}
-                        </article>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
+            <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
+          </button>
         </div>
       )}
 

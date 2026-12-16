@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { safeListen as listen } from "../lib/tauriPlugins";
 import { CloseActionDialog } from "./CloseActionDialog";
 import * as api from "../lib/tauri";
 

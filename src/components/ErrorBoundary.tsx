@@ -3,7 +3,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 // app's i18n bootstrap having succeeded. If it never initialized, tr() below
 // falls back to the hard-coded English strings.
 import i18n from "i18next";
-import { writeText as clipboardWriteText } from "@tauri-apps/plugin-clipboard-manager";
+import { safeClipboardWriteText as clipboardWriteText } from "../lib/tauriPlugins";
 import { exportLogsZip, logStartupEvent } from "../lib/tauri";
 
 function tr(key: string, fallback: string, vars: Record<string, string> = {}): string {

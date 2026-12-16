@@ -23,10 +23,12 @@ import {
   FolderTree,
   Pencil,
   Share2,
+  SlidersHorizontal,
   Tag,
   Trash2,
+  Unlink,
 } from "lucide-react";
-import { open as dialogOpen } from "@tauri-apps/plugin-dialog";
+import { safeDialogOpen as dialogOpen } from "../lib/tauriPlugins";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -40,6 +42,7 @@ import { SkillDetailPanel } from "../components/SkillDetailPanel";
 import { MultiSelectToolbar } from "../components/MultiSelectToolbar";
 import { BatchTagDialog } from "../components/BatchTagDialog";
 import { BatchSyncAgentDialog } from "../components/BatchSyncAgentDialog";
+import { SyncCenterModal } from "../components/SyncCenterModal";
 import { SyncDots } from "../components/SyncDots";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { CardActionMenu, type CardAction } from "../components/CardActionMenu";
@@ -180,6 +183,7 @@ export function MySkills() {
   // site, a local install, an import. Distinct from the Source grouping below.
   const [channelFilters, setChannelFilters] = useState<Set<string>>(new Set());
   const [tagFilters, setTagFilters] = useState<Set<string>>(new Set());
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [allTags, setAllTags] = useState<string[]>([]);
   // Tag management from the filter bar (#233): right-click a tag pill to
   // rename (dialog) or delete (confirm). Left-click stays "filter only".
@@ -192,6 +196,10 @@ export function MySkills() {
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [batchTagDialogOpen, setBatchTagDialogOpen] = useState(false);
   const [batchSyncDialogOpen, setBatchSyncDialogOpen] = useState(false);
+  const [syncCenterModal, setSyncCenterModal] = useState<{
+    open: boolean;
+    mode: "deploy" | "undeploy";
+  }>({ open: false, mode: "deploy" });
   const [batchToggling, setBatchToggling] = useState(false);
   const [checkingAll, setCheckingAll] = useState(false);
   const [checkingSkillId, setCheckingSkillId] = useState<string | null>(null);
@@ -291,11 +299,11 @@ export function MySkills() {
   // no tag is left), so the empty state carries the way out. `filterMode` is
   // reset too — its control never hides, but a button labelled "clear filters"
   // that leaves one of them on is a lie.
+  const activeFilterCount =
+    channelFilters.size + sourceSelection.size + tagFilters.size;
   const hasActiveFilters =
     normalizedQuery !== "" ||
-    channelFilters.size > 0 ||
-    tagFilters.size > 0 ||
-    sourceSelection.size > 0 ||
+    activeFilterCount > 0 ||
     filterMode !== "all";
   const clearFilters = () => {
     setSearch("");
@@ -1274,158 +1282,193 @@ export function MySkills() {
 
       </div>
 
-      <div className="app-toolbar">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="relative w-full min-w-[200px] max-w-[280px]">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("mySkills.searchPlaceholder")}
-              className="app-input w-full pl-9 font-medium"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-            />
+      <div className="app-glass px-3 py-2">
+        <div className="app-toolbar">
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <div className="relative w-full min-w-[180px] max-w-[260px]">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("mySkills.searchPlaceholder")}
+                className="app-input w-full pl-9 font-medium"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </div>
+
+            <div className="app-segmented app-toolbar-segmented shrink-0">
+              {(["all", "enabled", "available"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setFilterMode(mode)}
+                  className={cn(
+                    "app-segmented-button",
+                    filterMode === mode && "app-segmented-button-active"
+                  )}
+                >
+                  {t(`mySkills.filters.${mode}`)}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="app-segmented app-toolbar-segmented shrink-0">
-            {(["all", "enabled", "available"] as const).map((mode) => (
+          {/* Keep all library actions in one toolbar so they wrap together. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="app-segmented app-toolbar-segmented shrink-0">
+              {(() => {
+                const mode = getGitToolbarMode();
+                const meta = getGitStatusMeta(mode);
+                const Icon = meta.icon;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/backup")}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-surface-hover hover:text-secondary",
+                      meta.className
+                    )}
+                    title={t("sidebar.backup")}
+                  >
+                    <Icon className={cn("h-3.5 w-3.5", meta.iconClassName)} />
+                    {meta.label}
+                  </button>
+                );
+              })()}
               <button
-                key={mode}
-                onClick={() => setFilterMode(mode)}
+                onClick={handleCheckAllUpdates}
+                disabled={checkingAll}
+                className="ml-1 inline-flex items-center gap-1 rounded-md border-l border-border-subtle pl-2.5 pr-2.5 py-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-secondary disabled:opacity-50"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", checkingAll && "animate-spin")} />
+                {t("mySkills.updateActions.checkAll")}
+              </button>
+              {availableUpdateCount > 0 && (
+                <button
+                  onClick={handleUpdateAvailableSkills}
+                  disabled={batchUpdating}
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-accent-light transition-colors hover:bg-accent-bg disabled:opacity-50"
+                >
+                  <RotateCcw className={cn("h-3.5 w-3.5", batchUpdating && "animate-spin")} />
+                  {t("mySkills.updateActions.updateAvailable", { count: availableUpdateCount })}
+                </button>
+              )}
+              <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 self-center bg-border-subtle" />
+              <button
+                onClick={() => setViewMode("grid")}
                 className={cn(
-                  "app-segmented-button",
-                  filterMode === mode && "app-segmented-button-active"
+                  "rounded-md p-2 transition-colors outline-none",
+                  viewMode === "grid" ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
                 )}
               >
-                {t(`mySkills.filters.${mode}`)}
+                <LayoutGrid className="h-4 w-4" />
               </button>
-            ))}
-          </div>
+              <button
+                onClick={() => setViewMode("list")}
+                className={cn(
+                  "rounded-md p-2 transition-colors outline-none",
+                  viewMode === "list" ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
+                )}
+              >
+                <List className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setGroupBySource(!groupBySource)}
+                aria-pressed={groupBySource}
+                className={cn(
+                  "rounded-md p-2 transition-colors outline-none",
+                  groupBySource ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
+                )}
+                title={t("mySkills.groupBySource")}
+                aria-label={t("mySkills.groupBySource")}
+              >
+                <FolderTree className="h-4 w-4" />
+              </button>
+            </div>
 
-        </div>
-
-        {/* Keep all library actions in one toolbar so they wrap together. */}
-        <div className="flex items-center gap-3">
-          <div className="app-segmented app-toolbar-segmented shrink-0">
-            {(() => {
-              const mode = getGitToolbarMode();
-              const meta = getGitStatusMeta(mode);
-              const Icon = meta.icon;
-              return (
-                <button
-                  type="button"
-                  onClick={() => navigate("/backup")}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-3 py-2 text-[13px] font-medium transition-colors hover:bg-surface-hover hover:text-secondary",
-                    meta.className
-                  )}
-                  title={t("sidebar.backup")}
-                >
-                  <Icon className={cn("h-3.5 w-3.5", meta.iconClassName)} />
-                  {meta.label}
-                </button>
-              );
-            })()}
             <button
-              onClick={handleCheckAllUpdates}
-              disabled={checkingAll}
-              className="ml-2 mr-2 inline-flex items-center gap-1 rounded-md border-l border-border-subtle pl-4 pr-3 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-secondary disabled:opacity-50"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", checkingAll && "animate-spin")} />
-              {t("mySkills.updateActions.checkAll")}
-            </button>
-            <button
-              onClick={handleUpdateAvailableSkills}
-              disabled={batchUpdating || availableUpdateCount === 0}
-              className="mr-2 inline-flex items-center gap-1 rounded-md px-3 py-2 text-[13px] font-medium text-accent-light transition-colors hover:bg-accent-bg disabled:opacity-50"
-            >
-              <RotateCcw className={cn("h-3.5 w-3.5", batchUpdating && "animate-spin")} />
-              {t("mySkills.updateActions.updateAvailable", { count: availableUpdateCount })}
-            </button>
-            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 self-center bg-border-subtle" />
-            <button
-              onClick={() => setViewMode("grid")}
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
               className={cn(
-                "rounded-md p-2 transition-colors outline-none",
-                viewMode === "grid" ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
+                "app-toolbar-button app-toolbar-button-secondary px-2.5 text-[12px]",
+                (filtersOpen || activeFilterCount > 0) &&
+                  "border-accent-border bg-accent-bg text-accent-light hover:bg-accent-bg hover:text-accent-light"
               )}
             >
-              <LayoutGrid className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={cn(
-                "rounded-md p-2 transition-colors outline-none",
-                viewMode === "list" ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{t("mySkills.filtersToggle")}</span>
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-accent px-1.5 py-px text-[11px] leading-none text-white tabular-nums">
+                  {activeFilterCount}
+                </span>
               )}
-            >
-              <List className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setGroupBySource(!groupBySource)}
-              aria-pressed={groupBySource}
-              className={cn(
-                "rounded-md p-2 transition-colors outline-none",
-                groupBySource ? "bg-surface-active text-secondary" : "text-muted hover:text-tertiary"
-              )}
-              title={t("mySkills.groupBySource")}
-              aria-label={t("mySkills.groupBySource")}
-            >
-              <FolderTree className="h-4 w-4" />
             </button>
 
-            {/* Selection can stay active in either view. */}
-            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 self-center bg-border-subtle" />
             <button
               type="button"
               aria-pressed={isMultiSelect}
               onClick={() => isMultiSelect ? exitMultiSelect() : setIsMultiSelect(true)}
               className={cn(
-                "app-segmented-button inline-flex items-center gap-1.5 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-border",
-                isMultiSelect && "app-segmented-button-active hover:bg-surface-active hover:text-secondary"
+                "app-toolbar-button app-toolbar-button-secondary px-2.5 text-[12px]",
+                isMultiSelect && "border-accent-border bg-accent-bg text-accent-light hover:bg-accent-bg"
               )}
             >
-              <SquareCheck className="h-4 w-4" />
+              <SquareCheck className="h-3.5 w-3.5" />
               {isMultiSelect ? t("mySkills.cancelSelect") : t("mySkills.selectMode")}
             </button>
           </div>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-1 px-1 -mt-2 -mb-3">
-        <ChannelPills
-          channels={channels}
-          selected={channelFilters}
-          onToggle={(channel) => setChannelFilters(toggleFilter(channelFilters, channel))}
-          className="gap-1"
-        />
-        <SourcePicker
-          candidates={sourceOptions}
-          selected={sourceSelection}
-          onChange={setSourceSelection}
-        />
-        {(allTags.length > 0 || hasUntaggedSkill) && (
-          <>
-            <span className="mx-0.5 h-3 w-px bg-border-subtle" />
-            <TagFilterPills
-              tags={allTags}
-              selected={tagFilters}
-              onToggle={(tag) => setTagFilters(toggleFilter(tagFilters, tag))}
-              onClear={() => setTagFilters(new Set())}
-              hasUntagged={hasUntaggedSkill}
-              onTagContextMenu={(tag, event) =>
-                setTagMenu({
-                  tag,
-                  x: Math.min(event.clientX, window.innerWidth - 160),
-                  y: Math.min(event.clientY, window.innerHeight - 90),
-                })
-              }
+        {filtersOpen && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border-faint pt-2.5">
+            <ChannelPills
+              channels={channels}
+              selected={channelFilters}
+              onToggle={(channel) => setChannelFilters(toggleFilter(channelFilters, channel))}
               className="gap-1"
             />
-          </>
+            <SourcePicker
+              candidates={sourceOptions}
+              selected={sourceSelection}
+              onChange={setSourceSelection}
+            />
+            {(allTags.length > 0 || hasUntaggedSkill) && (
+              <>
+                <span className="mx-0.5 h-3 w-px bg-border-subtle" />
+                <TagFilterPills
+                  tags={allTags}
+                  selected={tagFilters}
+                  onToggle={(tag) => setTagFilters(toggleFilter(tagFilters, tag))}
+                  onClear={() => setTagFilters(new Set())}
+                  hasUntagged={hasUntaggedSkill}
+                  onTagContextMenu={(tag, event) =>
+                    setTagMenu({
+                      tag,
+                      x: Math.min(event.clientX, window.innerWidth - 160),
+                      y: Math.min(event.clientY, window.innerHeight - 90),
+                    })
+                  }
+                  className="gap-1"
+                />
+              </>
+            )}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setChannelFilters(new Set());
+                  setTagFilters(new Set());
+                  setSourceSelection(new Set());
+                }}
+                className="ml-auto text-[12px] font-medium text-muted hover:text-primary"
+              >
+                {t("mySkills.clearFilters")}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -1450,9 +1493,9 @@ export function MySkills() {
               : []),
             {
               key: "sync",
-              label: t("mySkills.batchSyncAgents", { count: selectedIds.size }),
+              label: t("agentHub.skills.batchDeploy"),
               icon: <Share2 className="h-3.5 w-3.5" />,
-              onSelect: () => setBatchSyncDialogOpen(true),
+              onSelect: () => setSyncCenterModal({ open: true, mode: "deploy" }),
             },
             {
               key: "tags",
@@ -1462,6 +1505,12 @@ export function MySkills() {
             },
           ]}
           overflowActions={[
+            {
+              key: "undeploy",
+              label: t("agentHub.skills.batchUndeploy"),
+              icon: <Unlink className="h-3.5 w-3.5" />,
+              onSelect: () => setSyncCenterModal({ open: true, mode: "undeploy" }),
+            },
             ...(anyRefreshableSelected
               ? [{
                   key: "update",
@@ -1598,8 +1647,8 @@ export function MySkills() {
                 {(dragHandle) => (
                 <div
                   className={cn(
-                    "app-panel group relative flex h-full cursor-pointer flex-col shadow-card transition-all hover:-translate-y-px hover:border-border hover:shadow-card-hover",
-                    isMultiSelect && selectedIds.has(skill.id) && "ring-1 ring-accent border-accent/40"
+                    "app-panel group relative flex h-full cursor-pointer flex-col transition-colors hover:bg-surface-hover",
+                    isMultiSelect && selectedIds.has(skill.id) && "ring-1 ring-accent"
                   )}
                   onClick={() =>
                     isMultiSelect ? toggleSelect(skill.id) : openSkillDetailById(skill.id)
@@ -1744,7 +1793,7 @@ export function MySkills() {
                     />
                   </div>
 
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-faint px-3.5 py-2.5">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-faint px-3.5 py-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="inline-flex shrink-0 items-center gap-1 text-[12px] text-muted">
                         {sourceIcon(skill.source_type)}
@@ -1753,7 +1802,7 @@ export function MySkills() {
                       {enabledInPreset && (
                         <>
                           <span className="text-faint">·</span>
-                          <span className="truncate text-[12px] font-medium text-amber-600 dark:text-amber-400/80">
+                          <span className="truncate text-[12px] font-medium text-secondary">
                             {viewedPresetName}
                           </span>
                         </>
@@ -1763,7 +1812,7 @@ export function MySkills() {
                       className="shrink-0"
                       skill={skill}
                       tools={tools}
-                      limit={6}
+                      limit={5}
                       onToggle={
                         isMultiSelect
                           ? undefined
@@ -1790,8 +1839,8 @@ export function MySkills() {
               {(dragHandle) => (
               <div
                 className={cn(
-                  "app-panel group relative flex cursor-pointer items-center gap-3.5 rounded-xl border-transparent px-3.5 py-3 transition-all hover:border-border hover:bg-surface-hover",
-                  isMultiSelect && selectedIds.has(skill.id) && "ring-1 ring-accent border-accent/40"
+                  "app-panel group relative flex cursor-pointer items-center gap-3.5 px-3.5 py-2.5 transition-colors hover:bg-surface-hover",
+                  isMultiSelect && selectedIds.has(skill.id) && "ring-1 ring-accent"
                 )}
                 onClick={() =>
                   isMultiSelect ? toggleSelect(skill.id) : openSkillDetailById(skill.id)
@@ -1836,8 +1885,8 @@ export function MySkills() {
                   {skill.description || "—"}
                 </p>
 
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {skill.tags.map((tag) => (
+                <div className="flex shrink-0 items-center gap-1">
+                  {skill.tags.slice(0, 2).map((tag) => (
                     <span
                       key={tag}
                       className={cn(
@@ -1848,6 +1897,11 @@ export function MySkills() {
                       {tag}
                     </span>
                   ))}
+                  {skill.tags.length > 2 && (
+                    <span className="text-[11px] font-medium text-faint">
+                      +{skill.tags.length - 2}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2.5">
@@ -1883,7 +1937,7 @@ export function MySkills() {
                   <SyncDots
                     skill={skill}
                     tools={tools}
-                    limit={6}
+                    limit={5}
                     size="sm"
                     onToggle={
                       isMultiSelect
@@ -1892,12 +1946,12 @@ export function MySkills() {
                     }
                     pendingKey={togglingTarget?.skillId === skill.id ? togglingTarget.tool : null}
                   />
-                  <span className="inline-flex items-center gap-1 text-[13px] text-muted">
+                  <span className="inline-flex items-center gap-1 text-[12px] text-muted">
                     {sourceIcon(skill.source_type)}
                     {sourceTypeLabel(skill)}
                   </span>
                   {enabledInPreset && (
-                    <span className="text-[13px] font-medium text-amber-600 dark:text-amber-400/80">
+                    <span className="text-[12px] font-medium text-secondary">
                       {viewedPresetName}
                     </span>
                   )}
@@ -2091,6 +2145,16 @@ export function MySkills() {
         tools={tools}
         onClose={() => setBatchSyncDialogOpen(false)}
         onApply={handleBatchSyncAgents}
+      />
+
+      <SyncCenterModal
+        open={syncCenterModal.open}
+        onClose={() => setSyncCenterModal((prev) => ({ ...prev, open: false }))}
+        initialSkillIds={Array.from(selectedIds)}
+        initialMode={syncCenterModal.mode}
+        onCompleted={async () => {
+          await Promise.all([refreshManagedSkills(), refreshTools()]);
+        }}
       />
     </div>
   );

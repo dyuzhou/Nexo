@@ -1,4 +1,26 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { shouldUseNativeTauri } from "./tauriPlugins";
+import {
+  webInvoke,
+  type AgentDiscoveryReport,
+  type AgentDiscoveryStatus,
+  type AuditActivityEntry,
+  type BatchDeployExecutionItem,
+  type BatchDeployPlanItem,
+  type DiskAgentSkill,
+  type DiskSkillLinkState,
+  type DuplicateCluster,
+  type ImportWizardEntry,
+  type ImportWizardResult,
+  type PendingTriageSummary,
+} from "./webBackend";
+
+function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (shouldUseNativeTauri()) {
+    return tauriInvoke<T>(cmd, args);
+  }
+  return webInvoke<T>(cmd, args);
+}
 
 // ── Types ──
 
@@ -902,3 +924,60 @@ export const updateGlobalLocalSkillFromCenter = (agent: string, skillRelativePat
 
 export const deleteGlobalLocalSkill = (agent: string, skillRelativePath: string) =>
   invoke<void>("delete_global_local_skill", { agent, skillRelativePath });
+
+// ── Agent Hub Discovery, Triage & Batch Operations ──
+
+export type {
+  AgentDiscoveryReport,
+  AgentDiscoveryStatus,
+  AuditActivityEntry,
+  BatchDeployExecutionItem,
+  BatchDeployPlanItem,
+  DiskAgentSkill,
+  DiskSkillLinkState,
+  DuplicateCluster,
+  ImportWizardEntry,
+  ImportWizardResult,
+  PendingTriageSummary,
+};
+
+export const getAgentDiscoveryReports = () =>
+  invoke<AgentDiscoveryReport[]>("hub_get_discovery_reports");
+
+export const rescanAllAgents = () =>
+  invoke<{ reports: AgentDiscoveryReport[]; triage: PendingTriageSummary }>("hub_rescan_all");
+
+export const getDiskAgentSkills = (agentKey: string) =>
+  invoke<DiskAgentSkill[]>("hub_get_disk_agent_skills", { agentKey });
+
+export const getPendingTriage = () =>
+  invoke<PendingTriageSummary>("hub_get_pending_triage");
+
+export const previewBatchDeployPlan = (skillIds: string[], agentKeys: string[]) =>
+  invoke<BatchDeployPlanItem[]>("hub_preview_batch_deploy", { skillIds, agentKeys });
+
+export const executeBatchDeployPlan = (
+  skillIds: string[],
+  agentKeys: string[],
+  overwriteConflicts = false,
+) =>
+  invoke<BatchDeployExecutionItem[]>("hub_execute_batch_deploy", {
+    skillIds,
+    agentKeys,
+    overwriteConflicts,
+  });
+
+export const executeBatchUndeploy = (skillIds: string[], agentKeys: string[]) =>
+  invoke<{ removed: number }>("hub_execute_batch_undeploy", { skillIds, agentKeys });
+
+export const runImportWizard = (entries: ImportWizardEntry[]) =>
+  invoke<ImportWizardResult>("hub_run_import_wizard", { entries });
+
+export const repairAgentLink = (agentKey: string, dirName: string) =>
+  invoke<BatchDeployExecutionItem>("hub_repair_agent_link", { agentKey, dirName });
+
+export const getAuditActivity = () =>
+  invoke<AuditActivityEntry[]>("hub_get_audit_log");
+
+export const resetDemoState = () =>
+  invoke<void>("hub_reset_demo_state");

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import {
-  ChevronRight,
+  ChevronLeft,
   Download,
   FileText,
   Globe,
@@ -20,6 +20,8 @@ import {
   CloudOff,
   FileQuestion,
   FolderOpen,
+  ScanSearch,
+  Wrench,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -35,13 +37,19 @@ import { DetailEmptyPaper, DetailPaper } from "../components/DetailPaper";
 import { SkillMarkdown } from "../components/SkillMarkdown";
 import { DocumentDiffViewer } from "../components/DocumentDiffViewer";
 import * as api from "../lib/tauri";
-import type { ManagedSkill, ProjectSkill } from "../lib/tauri";
+import type {
+  AgentDiscoveryReport,
+  DiskAgentSkill,
+  ManagedSkill,
+  ProjectSkill,
+} from "../lib/tauri";
 import { getErrorMessage } from "../lib/error";
 import { normalizeSkillSearch, skillSearchMatches } from "../lib/skillSearch";
 import { getTagActiveColor, getTagColor, pruneStaleTagFilters, UNTAGGED_FILTER } from "../lib/skillTags";
 import { AddSkillsSheet } from "../components/AddSkillsSheet";
 import { useMultiSelect } from "../hooks/useMultiSelect";
 import { MultiSelectToolbar } from "../components/MultiSelectToolbar";
+import { AgentManagementList } from "../components/AgentManagementList";
 import type { WorkspaceConfig } from "./workspaceConfigs";
 
 interface WorkspaceSkillCardTag {
@@ -268,6 +276,11 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
   const [batchUnsyncConfirm, setBatchUnsyncConfirm] = useState(false);
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
+  const [discoveryReports, setDiscoveryReports] = useState<AgentDiscoveryReport[]>([]);
+  const [rescanningOverview, setRescanningOverview] = useState(false);
+  const [showAddCustomAgent, setShowAddCustomAgent] = useState(false);
+  const [diskSkills, setDiskSkills] = useState<DiskAgentSkill[]>([]);
+  const [repairingDir, setRepairingDir] = useState<string | null>(null);
   const localDetailRequestRef = useRef(0);
 
   // Cross-category redirect: a deep link like /global-workspace/openclaw should
@@ -287,9 +300,19 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
         : `/global-workspace/${requestedTool.key}`)
     : null;
 
-  const installedTools = useMemo(
-    () => tools.filter((t) => t.installed && t.enabled && t.category === config.category),
+  const categoryTools = useMemo(
+    () => tools.filter((t) => t.category === config.category),
     [tools, config.category]
+  );
+
+  const installedTools = useMemo(
+    () => categoryTools.filter((t) => t.installed && t.enabled),
+    [categoryTools]
+  );
+
+  const hasLobsterTools = useMemo(
+    () => tools.some((t) => t.category === "lobster" && (t.installed || t.is_custom)),
+    [tools]
   );
 
   const skillCountByAgent = useMemo(() => {
@@ -335,12 +358,19 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     }
     setLocalSkillsLoading(true);
     try {
-      const skills = await api.getGlobalLocalSkills(currentToolKey);
-      if (localSkillsRequestRef.current === requestId) setLocalSkills(skills);
+      const [skills, disk] = await Promise.all([
+        api.getGlobalLocalSkills(currentToolKey),
+        api.getDiskAgentSkills(currentToolKey).catch(() => [] as DiskAgentSkill[]),
+      ]);
+      if (localSkillsRequestRef.current === requestId) {
+        setLocalSkills(skills);
+        setDiskSkills(disk);
+      }
     } catch (error: unknown) {
       if (localSkillsRequestRef.current === requestId) {
         toast.error(getErrorMessage(error, t("common.error")));
         setLocalSkills([]);
+        setDiskSkills([]);
       }
     } finally {
       if (localSkillsRequestRef.current === requestId) setLocalSkillsLoading(false);
@@ -374,17 +404,20 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     }
     const requestId = ++overviewCountsRef.current;
     void (async () => {
-      const entries = await Promise.all(
-        installedTools.map(async (tool) => {
-          try {
-            const skills = await api.getGlobalLocalSkills(tool.key);
-            return [tool.key, skills.length] as const;
-          } catch {
-            // Keep the managed-count fallback for an agent that fails to scan.
-            return [tool.key, null] as const;
-          }
-        })
-      );
+      const [entries, reports] = await Promise.all([
+        Promise.all(
+          installedTools.map(async (tool) => {
+            try {
+              const skills = await api.getGlobalLocalSkills(tool.key);
+              return [tool.key, skills.length] as const;
+            } catch {
+              // Keep the managed-count fallback for an agent that fails to scan.
+              return [tool.key, null] as const;
+            }
+          })
+        ),
+        api.getAgentDiscoveryReports().catch(() => [] as AgentDiscoveryReport[]),
+      ]);
       if (overviewCountsRef.current !== requestId) return;
       // Rebuild the map from this scan's results (don't merge into the previous
       // map): agents whose scan failed are omitted so they fall back to the
@@ -395,6 +428,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
         if (count !== null) next[key] = count;
       }
       setLocalCountByAgent(next);
+      setDiscoveryReports(reports);
     })();
     // Depend on the managedSkills array reference (not just its length): a
     // target-only enable/disable or an externally added unmanaged skill changes
@@ -716,10 +750,42 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     await Promise.all([refreshManagedSkills(), refreshTools(), loadLocalSkills()]);
   }, [loadLocalSkills, refreshManagedSkills, refreshTools]);
 
+  const diskSkillByDir = useMemo(() => {
+    const map = new Map<string, DiskAgentSkill>();
+    for (const d of diskSkills) {
+      map.set(d.dirName, d);
+    }
+    return map;
+  }, [diskSkills]);
+
+  const handleRepairDiskLink = useCallback(
+    async (dirName: string) => {
+      if (!currentTool) return;
+      setRepairingDir(dirName);
+      try {
+        const res = await api.repairAgentLink(currentTool.key, dirName);
+        if (res.status === "deployed") {
+          toast.success(res.message);
+        } else {
+          toast.error(res.message);
+        }
+        await Promise.all([loadLocalSkills(), refreshManagedSkills(), refreshTools()]);
+      } catch (e: unknown) {
+        toast.error(getErrorMessage(e, t("common.error")));
+      } finally {
+        setRepairingDir(null);
+      }
+    },
+    [currentTool, loadLocalSkills, refreshManagedSkills, refreshTools, t]
+  );
+
   const renderLocalSkillActions = (skill: ProjectSkill, variant: "grid" | "list") => {
     const uploadKey = `upload:${skill.relative_path}`;
     const pullKey = `pull:${skill.relative_path}`;
     const deleteKey = `delete:${skill.relative_path}`;
+    const diskInfo = diskSkillByDir.get(skill.dir_name);
+    const isBrokenOrDiverged =
+      diskInfo?.linkState === "broken_link" || diskInfo?.linkState === "diverged";
     const canPull = skill.sync_status === "center_newer" || skill.sync_status === "diverged";
     const isInSync = skill.sync_status === "in_sync";
     const isManaged = !!skill.center_skill_id && managedLocalIds.has(skill.center_skill_id);
@@ -729,10 +795,27 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
       ? "rounded-md px-2 py-1 text-[13px] font-medium text-muted transition-colors outline-none hover:bg-surface-hover hover:text-secondary disabled:opacity-50"
       : "rounded-md p-0.5 text-muted transition-colors hover:bg-surface-hover hover:text-secondary disabled:opacity-50";
 
-    if (isInSync && !isManaged) return null;
+    if (isInSync && !isManaged && !isBrokenOrDiverged) return null;
 
     return (
       <>
+        {isBrokenOrDiverged && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              void handleRepairDiskLink(skill.dir_name);
+            }}
+            disabled={repairingDir === skill.dir_name}
+            className={cn(buttonClassName, "text-amber-600 dark:text-amber-400")}
+            title={t("agentHub.syncCenter.repairAction")}
+          >
+            {repairingDir === skill.dir_name ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Wrench className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
         {!isInSync && canPull && (
           <button
             onClick={(e) => {
@@ -814,7 +897,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     return <Navigate to={redirectTarget} replace />;
   }
 
-  if (installedTools.length === 0) {
+  if (installedTools.length === 0 && categoryTools.length === 0) {
     return (
       <div className="app-page">
         <div className="app-panel flex flex-col items-center justify-center py-16 text-center">
@@ -831,20 +914,96 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
   }
 
   if (!currentTool) {
+    const reportByKey = new Map(discoveryReports.map((r) => [r.agentKey, r]));
+    const detectedCount = categoryTools.filter((item) => item.installed).length;
+    const enabledCount = categoryTools.filter((item) => item.installed && item.enabled).length;
+    const handleRescanOverview = async () => {
+      setRescanningOverview(true);
+      try {
+        const res = await api.rescanAllAgents();
+        setDiscoveryReports(res.reports);
+        await Promise.all([refreshManagedSkills(), refreshTools()]);
+        toast.success(t("agentHub.overview.rescan"));
+      } catch {
+        toast.error(t("common.error"));
+      } finally {
+        setRescanningOverview(false);
+      }
+    };
+
     return (
       <div className="app-page">
         <div className="app-page-header flex flex-col gap-2.5 pb-3 pr-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="app-page-title flex items-center gap-2.5">
-                <Globe className="h-5 w-5 text-accent" />
-                {t(config.i18nKeys.title)}
-                <span className="app-badge">{installedTools.length}</span>
-              </h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="app-page-title flex items-center gap-2">
+                  {t(config.i18nKeys.title)}
+                  <span className="app-badge tabular-nums">
+                    {enabledCount}/{detectedCount}
+                  </span>
+                </h1>
+                {hasLobsterTools && (
+                  <div className="app-segmented">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/global-workspace")}
+                      className={cn(
+                        "app-segmented-button py-1 text-[12px]",
+                        config.category === "coding" && "app-segmented-button-active"
+                      )}
+                    >
+                      {t("agentHub.agents.codingTab")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/lobster-workspace")}
+                      className={cn(
+                        "app-segmented-button py-1 text-[12px]",
+                        config.category === "lobster" && "app-segmented-button-active"
+                      )}
+                    >
+                      {t("agentHub.agents.lobsterTab")}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p className="app-page-subtitle">
+                {t("agentHub.agents.diskSubtitle")}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddCustomAgent((v) => !v)}
+                className="app-toolbar-button app-toolbar-button-secondary px-3"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t("settings.addCustomAgent")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleRescanOverview()}
+                disabled={rescanningOverview}
+                className="app-toolbar-button app-toolbar-button-secondary px-3"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", rescanningOverview && "animate-spin")} />
+                {rescanningOverview
+                  ? t("agentHub.overview.rescanning")
+                  : t("agentHub.overview.rescan")}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/install?tab=discover")}
+                className="app-toolbar-button app-toolbar-button-primary"
+              >
+                <ScanSearch className="h-3.5 w-3.5" />
+                {t("sidebar.installSkills")}
+              </button>
             </div>
           </div>
 
-          {presets.length > 0 && (
+          {presets.length > 0 && installedTools.length > 0 && (
             <PresetBar
               presets={presets}
               managedSkills={managedSkills}
@@ -857,29 +1016,17 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {installedTools.map((tool) => {
-            const count = localCountByAgent[tool.key] ?? skillCountByAgent[tool.key] ?? 0;
-            return (
-              <button
-                key={tool.key}
-                onClick={() => navigate(`${config.basePath}/${tool.key}`)}
-                className="app-panel group flex items-center gap-3 p-3.5 text-left transition-all hover:border-border hover:bg-surface-hover"
-              >
-                <AgentIcon
-                  agentKey={tool.key}
-                  displayName={tool.display_name}
-                  className="h-9 w-9 rounded-lg transition-colors group-hover:border-border"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-secondary">{tool.display_name}</p>
-                  <p className="text-[12px] text-muted">{t("globalWorkspace.skillCount", { count })}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
-              </button>
-            );
-          })}
-        </div>
+        <AgentManagementList
+          tools={tools}
+          categoryTools={categoryTools}
+          basePath={config.basePath}
+          reportByKey={reportByKey}
+          localCountByAgent={localCountByAgent}
+          skillCountByAgent={skillCountByAgent}
+          onRefreshTools={refreshTools}
+          showAddCustom={showAddCustomAgent}
+          onCloseAddCustom={() => setShowAddCustomAgent(false)}
+        />
       </div>
     );
   }
@@ -890,6 +1037,16 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
       <div className="app-page-header flex flex-col gap-2.5 pb-3 pr-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-[1_1_360px]">
+            <div className="mb-1.5">
+              <button
+                type="button"
+                onClick={() => navigate(config.basePath)}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -ml-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-primary outline-none"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                {t(config.i18nKeys.title)}
+              </button>
+            </div>
             <h1 className="app-page-title flex items-center gap-2.5">
               <AgentIcon
                 agentKey={currentTool.key}
@@ -1128,7 +1285,29 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           )}
         >
           {visibleLocalSkills.map((skill) => {
-            const statusMeta = getLocalStatusMeta(t, skill.sync_status);
+            const diskInfo = diskSkillByDir.get(skill.dir_name);
+            const statusMeta =
+              diskInfo?.linkState === "broken_link"
+                ? {
+                    label: t("agentHub.agents.linkBroken"),
+                    className: "bg-danger-bg text-danger",
+                  }
+                : diskInfo?.linkState === "diverged"
+                  ? {
+                      label: t("agentHub.agents.linkDiverged"),
+                      className: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                    }
+                  : diskInfo?.linkState === "managed_link"
+                    ? {
+                        label: t("agentHub.agents.linkManaged"),
+                        className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                      }
+                    : diskInfo?.linkState === "managed_copy"
+                      ? {
+                          label: t("agentHub.agents.linkCopy"),
+                          className: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+                        }
+                      : getLocalStatusMeta(t, skill.sync_status);
             const isManaged = !!skill.center_skill_id && managedLocalIds.has(skill.center_skill_id);
             const key = localSkillKey(skill);
 

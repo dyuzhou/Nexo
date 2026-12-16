@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { X, FolderOpen, Search, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { open as dialogOpen } from "@tauri-apps/plugin-dialog";
+import { isTauriRuntime, safeDialogOpen as dialogOpen } from "../lib/tauriPlugins";
 import { cn } from "../utils";
 import * as api from "../lib/tauri";
+
+const BROWSER_DEMO_PATHS = [
+  "/Users/dev/repos/checkout-service",
+  "/Users/dev/repos/ml-eval-pipeline",
+];
 
 interface Props {
   open: boolean;
@@ -14,6 +19,7 @@ interface Props {
 export function AddProjectDialog({ open, onClose, onAdded }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"manual" | "scan" | "linked">("manual");
+  const [manualPath, setManualPath] = useState("");
   const [scanRoot, setScanRoot] = useState("");
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<string[]>([]);
@@ -22,10 +28,12 @@ export function AddProjectDialog({ open, onClose, onAdded }: Props) {
   const [scanned, setScanned] = useState(false);
   const [linkedName, setLinkedName] = useState("");
   const [linkedPath, setLinkedPath] = useState("");
+  const isNative = isTauriRuntime();
 
   useEffect(() => {
     if (!open) return;
     setTab("manual");
+    setManualPath("");
     setScanRoot("");
     setScanning(false);
     setScanResults([]);
@@ -44,6 +52,20 @@ export function AddProjectDialog({ open, onClose, onAdded }: Props) {
     setAdding(true);
     try {
       await api.addProject(dir as string);
+      await onAdded();
+      onClose();
+    } catch {
+      // error handled by toast in parent
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleAddManualPath = async () => {
+    if (!manualPath.trim()) return;
+    setAdding(true);
+    try {
+      await api.addProject(manualPath.trim());
       await onAdded();
       onClose();
     } catch {
@@ -163,14 +185,51 @@ export function AddProjectDialog({ open, onClose, onAdded }: Props) {
             <p className="text-[13px] text-tertiary">
               {t("project.addManual")}
             </p>
-            <button
-              onClick={handleSelectFolder}
-              disabled={adding}
-              className="flex items-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-border-subtle hover:border-border bg-background text-[13px] text-tertiary hover:text-secondary transition-all outline-none"
-            >
-              <FolderOpen className="w-4 h-4 text-muted" />
-              {adding ? t("common.loading") : t("project.addManual")}
-            </button>
+            {isNative ? (
+              <button
+                onClick={handleSelectFolder}
+                disabled={adding}
+                className="flex items-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-border-subtle hover:border-border bg-background text-[13px] text-tertiary hover:text-secondary transition-all outline-none"
+              >
+                <FolderOpen className="w-4 h-4 text-muted" />
+                {adding ? t("common.loading") : t("project.addManual")}
+              </button>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={manualPath}
+                    onChange={(e) => setManualPath(e.target.value)}
+                    placeholder={t("agentHub.projects.manualPathPlaceholder")}
+                    className={cn(inputClass, "flex-1 font-mono")}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddManualPath()}
+                  />
+                  <button
+                    onClick={handleAddManualPath}
+                    disabled={!manualPath.trim() || adding}
+                    className="px-3 py-1.5 rounded-lg bg-accent-dark hover:bg-accent text-white text-[13px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border border-accent-border outline-none"
+                  >
+                    {adding ? t("common.loading") : t("agentHub.projects.addByPath")}
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[11px] text-muted">{t("agentHub.projects.quickSuggestions")}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BROWSER_DEMO_PATHS.map((demoPath) => (
+                      <button
+                        key={demoPath}
+                        type="button"
+                        onClick={() => setManualPath(demoPath)}
+                        className="rounded-md border border-border-subtle bg-background px-2 py-1 font-mono text-[11px] text-muted hover:border-border hover:text-secondary transition-colors"
+                      >
+                        {demoPath}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : tab === "scan" ? (
           <div className="space-y-3">

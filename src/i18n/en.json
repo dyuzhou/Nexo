@@ -1,23 +1,23 @@
 {
   "app": {
-    "name": "Skills Manager"
+    "name": "Nexo"
   },
   "sidebar": {
-    "dashboard": "Dashboard",
-    "mySkills": "Library",
-    "globalWorkspace": "Global Workspace",
-    "lobsterAgents": "Lobster Agents",
-    "installSkills": "Install Skills",
+    "dashboard": "Overview",
+    "mySkills": "Skills",
+    "globalWorkspace": "Agents",
+    "lobsterAgents": "Personal Assistants",
+    "installSkills": "Import Skills",
     "backup": "Backup",
     "presets": "Presets",
     "newPreset": "New Preset",
-    "projects": "Project Workspaces",
+    "projects": "Projects",
     "addProject": "Link Project",
     "settings": "Settings"
   },
   "help": {
     "eyebrow": "Guide",
-    "title": "Quick Start for Skills Manager",
+    "title": "Quick Start for Nexo",
     "description": "Fastest path: install skills → open Global Workspace → click a Preset pill to activate. Press ⌘K anytime for the command palette. Use Project Workspaces, Git backup, and Settings as needed.",
     "items": {
       "workflows": {
@@ -38,7 +38,7 @@
       },
       "global": {
         "title": "Global Workspace",
-        "description": "Each agent gets its own page listing every skill in its global folder — including ones installed outside Skills Manager — so the view matches what the agent actually sees. Use + Add Skills to pull from your central library with inline target-agent chips, or use the All Agents overview to manage every installed agent at once. Skills that only exist in an agent folder can be deleted directly from the card."
+        "description": "Each agent gets its own page listing every skill in its global folder — including ones installed outside Nexo — so the view matches what the agent actually sees. Use + Add Skills to pull from your central library with inline target-agent chips, or use the All Agents overview to manage every installed agent at once. Skills that only exist in an agent folder can be deleted directly from the card."
       },
       "projects": {
         "title": "Project Workspaces",
@@ -400,6 +400,7 @@
       "enabled": "Enabled",
       "available": "Available"
     },
+    "filtersToggle": "Filters",
     "sourceFilter": {
       "all": "All Sources",
       "local": "Local",
@@ -505,6 +506,8 @@
   },
   "install": {
     "title": "Install Skills",
+    "discoverTab": "Discover & Adopt",
+    "discoverRedirectHint": "Need to scan all local Agent folders and resolve duplicates or conflicts? Open Discover & Adopt",
     "browseMarket": "Leaderboard",
     "localInstall": "Local Install",
     "gitInstall": "Git Install",
@@ -690,8 +693,8 @@
     "whatsNew": "What's new",
     "website": "Website",
     "about": "About",
-    "version": "Skills Manager {{version}}",
-    "tagline": "Cross-platform. Minimal, efficient, seamless multi-preset switching.",
+    "version": "Nexo {{version}}",
+    "tagline": "An open-source desktop hub to manage, organize, and sync AI agent skills, MCP servers, rules, prompts, and tools across multiple AI agents.",
     "checkUpdate": "Check for Updates",
     "checking": "Checking…",
     "updateAvailable": "New version {{version}} available!",
@@ -702,7 +705,7 @@
     "restartToApply": "Update installed. Restart the app to apply.",
     "restartNow": "Restart Now",
     "viewUpdate": "View",
-    "updateRelocate": "Move Skills Manager to your Applications folder and open it from there to update in place.",
+    "updateRelocate": "Move Nexo to your Applications folder and open it from there to update in place.",
     "updateError": "Auto-update failed. Opening download page…",
     "reportIssue": "Report Issue",
     "reportIssueHint": "Copy app/OS info and recent log excerpt to clipboard and open a new GitHub issue",
@@ -713,7 +716,7 @@
     "exportLogsHint": "Bundle recent logs and activity history as a zip in your Downloads folder",
     "exportLogsDone": "Logs exported ({{count}} file(s)). Drag the zip into your GitHub issue.",
     "exportLogsFailed": "Failed to export logs.",
-    "panicBanner": "Skills Manager crashed during the last session ({{time}}).",
+    "panicBanner": "Nexo crashed during the last session ({{time}}).",
     "repoWarning_config_unreadable": "The central library config file is unreadable or corrupt, so this session fell back to the default location (~/.skills-manager). If your library looks empty, your data is still at the previously configured path — set “Central Repo Path” back to it.",
     "repoWarning_repo_path_invalid": "The configured central repository path is invalid, so this session fell back to the default location (~/.skills-manager). If your library looks empty, re-set “Central Repo Path” to where your data lives.",
     "repoWarning_migration_incomplete": "Moving your central library to the new location couldn’t finish, so this session is using your existing library at its current location — nothing was lost. To complete the move, open Settings and point “Central Repo Path” at an empty, writable folder (tap Edit to see the destination you chose), then quit the app completely, including from the tray, and open it again. Your current library stays where it is until the move succeeds — don’t delete it.",
@@ -1188,5 +1191,151 @@
     "gotIt": "Got it",
     "fullChangelog": "Full changelog",
     "close": "Close"
+  },
+  "agentHub": {
+    "tagline": "An open-source desktop hub to manage, organize, and sync AI agent skills, MCP servers, rules, prompts, and tools across multiple AI agents.",
+    "overview": {
+      "title": "Nexo",
+      "subtitle": "{{discovered}} Agents discovered · {{managed}} Managed · {{unmanaged}} Unmanaged · {{anomalies}} Needs attention",
+      "rescan": "Rescan Disk",
+      "rescanning": "Scanning...",
+      "importWizard": "Import Wizard",
+      "syncCenter": "Sync Center",
+      "pendingTitle": "Pending Actions",
+      "pendingAllClear": "All discovered Agents and central skills are healthy and in sync.",
+      "unmanagedTaskTitle": "{{count}} unmanaged skill(s) found on disk",
+      "unmanagedTaskDesc": "Located inside Agent directories outside your central repository. Adopt safely by copy.",
+      "conflictTaskTitle": "{{count}} naming or duplicate cluster(s) detected",
+      "conflictTaskDesc": "Identical copies can be merged; differing content requires explicit resolution without overwrite.",
+      "anomalyTaskTitle": "{{count}} broken link(s) or diverged copy(ies)",
+      "anomalyTaskDesc": "Repair links or reconcile local edits with the central repository.",
+      "agentsSection": "Discovered Agents",
+      "viewAllAgents": "Manage Agents",
+      "recentOps": "Recent Operations",
+      "noRecentOps": "No operations recorded yet.",
+      "stats": {
+        "discoveredAgents": "Agents Discovered",
+        "totalSkills": "Total Skills",
+        "managedSkills": "Managed in Hub",
+        "unmanagedSkills": "Unmanaged on Disk",
+        "duplicates": "Duplicates / Conflicts",
+        "anomalies": "Broken / Diverged"
+      }
+    },
+    "wizard": {
+      "title": "Discovery & Adoption Wizard",
+      "subtitle": "Safely scan local Agent directories, resolve duplicates and conflicts, and copy skills into ~/.agent-hub/skills.",
+      "stepScan": "1. Scan",
+      "stepTriage": "2. Review & Conflicts",
+      "stepPreview": "3. Backup & Preview",
+      "stepDone": "4. Verified",
+      "scanRunning": "Scanning local Agent directories and computing content hashes...",
+      "scanSummary": "Scanned {{agents}} Agent adapters · Found {{unmanaged}} unmanaged skill(s) and {{clusters}} cluster(s).",
+      "noUnmanaged": "All scanned skills on disk are already managed in your central repository.",
+      "exactDuplicate": "Identical duplicate",
+      "nameConflict": "Name conflict (content differs)",
+      "uniqueUnmanaged": "Unmanaged local skill",
+      "centralDiffers": "Differs from Central Hub copy",
+      "actionImport": "Copy to Central",
+      "actionMerge": "Merge identical",
+      "actionRename": "Rename copy",
+      "actionOverwrite": "Replace Central",
+      "actionSkip": "Skip",
+      "renamePlaceholder": "New skill name...",
+      "linkBackOption": "Replace original Agent folder with managed link after hash verification",
+      "linkBackHint": "Disabled by default: Nexo copies first and leaves original directories untouched unless you opt in.",
+      "backupNotice": "Automatic safety snapshot will be created before any central repository writes.",
+      "previewCount": "{{adopt}} skill(s) will be copied/merged · {{skip}} skipped · {{link}} linked back.",
+      "executeBtn": "Create Backup & Import",
+      "executing": "Backing up & verifying...",
+      "resultTitle": "Import & Verification Complete",
+      "resultSummary": "Snapshot {{snapshot}} created · {{imported}} adopted · {{merged}} merged · {{verified}} hash(es) verified.",
+      "next": "Continue",
+      "back": "Back",
+      "finish": "Done"
+    },
+    "syncCenter": {
+      "title": "Sync Center & Batch Deploy",
+      "subtitle": "Preview deployment plans, distribute skills across Agents safely, and repair broken links.",
+      "tabDeploy": "Batch Deploy",
+      "tabHealth": "Link Health ({{count}})",
+      "selectSkills": "Selected Skills ({{count}})",
+      "selectAgents": "Target Agents",
+      "selectAllAgents": "All Installed",
+      "clearAgents": "Clear",
+      "modeDeploy": "Deploy to Agents",
+      "modeUndeploy": "Uninstall from Agents",
+      "previewPlan": "Deployment Plan Preview",
+      "statusWillLink": "Will link ({{mode}})",
+      "statusAlreadySynced": "Already in sync",
+      "statusBlocked": "Blocked (Unmanaged exists)",
+      "statusInitDir": "Will create skills dir",
+      "confirmOverwriteBlocked": "Confirm replacing {{count}} conflicting unmanaged directory(ies) on disk",
+      "executeDeploy": "Deploy {{count}} Target(s)",
+      "executeUndeploy": "Uninstall from {{count}} Agent(s)",
+      "executing": "Applying changes...",
+      "resultsTitle": "Execution Results",
+      "healthEmpty": "No broken links or diverged copies detected on disk.",
+      "brokenLink": "Broken symlink",
+      "divergedCopy": "Diverged content",
+      "repairAction": "Repair Link",
+      "syncFromCenter": "Sync from Central"
+    },
+    "agents": {
+      "diskTitle": "Agents Disk Discovery",
+      "diskSubtitle": "Live filesystem status across all detected AI coding Agents and skills directories.",
+      "statusValid": "Discovered · Ready",
+      "statusMissingDir": "Detected · No skills dir",
+      "statusUnaccessible": "Path inaccessible",
+      "statusCustom": "Custom path",
+      "statusNotFound": "Not detected",
+      "totalDisk": "On disk",
+      "managed": "Managed",
+      "unmanaged": "Unmanaged",
+      "anomalies": "Anomalies",
+      "lastScan": "Last scan",
+      "linkManaged": "Managed Link",
+      "linkCopy": "Managed Copy",
+      "linkUnmanaged": "Unmanaged",
+      "linkBroken": "Broken Link",
+      "linkDiverged": "Diverged",
+      "codingTab": "Coding Agents",
+      "lobsterTab": "Personal Assistants",
+      "manageSkills": "Manage Skills"
+    },
+    "skills": {
+      "batchDeploy": "Deploy to Agents",
+      "batchUndeploy": "Uninstall from Agents",
+      "centralReady": "In Central Hub",
+      "deployedCount": "{{count}} Agent(s)"
+    },
+    "projects": {
+      "title": "Project Workspaces",
+      "subtitle": "Manage repository-level Agent skills directories and synchronize with your central library.",
+      "empty": "No projects linked yet. Link a project folder to inspect its per-agent skills.",
+      "openWorkspace": "Open Workspace",
+      "openFolder": "Open Folder",
+      "syncDiff": "Review Sync",
+      "inSync": "In sync",
+      "attention": "Needs sync",
+      "attentionCount": "{{count}} change(s)",
+      "pathCopied": "Path copied: {{path}}",
+      "addProject": "Link Project",
+      "manualPathPlaceholder": "Enter repository path, e.g. ~/Projects/my-app",
+      "quickSuggestions": "Quick browser demo paths:",
+      "addByPath": "Link Path",
+      "skillsCount": "{{count}} skill(s)"
+    },
+    "sidebar": {
+      "switchToLight": "Light theme",
+      "switchToDark": "Dark theme",
+      "commandPalette": "Quick search"
+    },
+    "settings": {
+      "demoTitle": "Web Sandbox State",
+      "demoDesc": "Running in browser sandbox mode backed by localStorage. Reset to restore initial discovered Agents, duplicates, conflicts, and broken links.",
+      "resetDemo": "Reset Demo Data",
+      "resetDemoDone": "Demo workspace data restored"
+    }
   }
 }

@@ -80,7 +80,7 @@ describe("hiddenSelectionTexts", () => {
     const zh = await textsIn("zh", 5, 3);
     expect(zh.toolbarNote).toBe("（其中 3 个未显示）");
     expect(zh.deleteConfirm).toBe(
-      "确定彻底删除选中的 5 个 Skill（其中 3 个未显示）吗？中央仓库文件、Preset 关联和已同步到各 Agent 的目标都会被移除。"
+      "确定彻底删除选中的 5 个 Skill（其中 3 个未显示）吗？中央仓库文件、预设组关联和已同步到各 Agent 的目标都会被移除。"
     );
 
     const zhTW = await textsIn("zh-TW", 5, 3);

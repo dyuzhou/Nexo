@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { ExternalLink, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { getVersion } from "@tauri-apps/api/app";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { safeGetVersion as getVersion, safeOpenUrl as openUrl } from "../lib/tauriPlugins";
 import { useApp } from "../context/AppContext";
 import {
   WHATS_NEW_SEEN_KEY,

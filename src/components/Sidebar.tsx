@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Layers,
-  Globe,
+  Bot,
   Download,
   CloudUpload,
   Settings,
@@ -16,32 +16,37 @@ import {
   Link2,
   ChevronDown,
   ChevronRight,
+  Moon,
+  Sun,
+  Search,
+  Github,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "../utils";
 import { useApp } from "../context/AppContext";
+import { useThemeContext } from "../context/ThemeContext";
 import { CreatePresetDialog } from "./CreatePresetDialog";
 import { RenamePresetDialog } from "./RenamePresetDialog";
 import { AddProjectDialog } from "./AddProjectDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { AgentIcon } from "./AgentIcon";
 import * as api from "../lib/tauri";
-import type { SyncHealth, ToolCategory, ToolInfo } from "../lib/tauri";
+import type { SyncHealth } from "../lib/tauri";
 import { getPresetIconOption } from "../lib/presetIcons";
 import { IS_MACOS } from "../lib/platform";
+import { safeOpenUrl, shouldUseNativeTauri } from "../lib/tauriPlugins";
 
 function getSyncHealthIndicator(health: SyncHealth, skillCount: number): { color: string; title: string } | null {
   if (skillCount === 0) return null;
-  if (health.diverged > 0) return { color: "bg-red-400", title: `${health.diverged} diverged` };
+  if (health.diverged > 0) return { color: "bg-danger", title: `${health.diverged} diverged` };
   if (health.project_newer > 0 || health.center_newer > 0) {
     const parts: string[] = [];
     if (health.project_newer > 0) parts.push(`${health.project_newer} project newer`);
     if (health.center_newer > 0) parts.push(`${health.center_newer} center newer`);
-    return { color: "bg-amber-400", title: parts.join(", ") };
+    return { color: "bg-warning", title: parts.join(", ") };
   }
-  if (health.project_only > 0) return { color: "bg-blue-400", title: `${health.project_only} project only` };
-  if (health.in_sync === skillCount) return { color: "bg-emerald-400", title: "All in sync" };
+  if (health.project_only > 0) return { color: "bg-accent", title: `${health.project_only} project only` };
+  if (health.in_sync === skillCount) return { color: "bg-success", title: "All in sync" };
   return null;
 }
 
@@ -49,68 +54,22 @@ export function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { presets, viewedPreset, setViewedPresetId, closeSkillDetail, refreshPresets, refreshManagedSkills, projects, refreshProjects, tools, managedSkills, appUpdate } = useApp();
+  const { resolvedTheme, setTheme } = useThemeContext();
+  const { presets, viewedPreset, setViewedPresetId, closeSkillDetail, refreshPresets, refreshManagedSkills, projects, refreshProjects, appUpdate } = useApp();
   const [showCreate, setShowCreate] = useState(false);
   const [showAddProject, setShowAddProject] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string; icon?: string | null; description?: string | null } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleteProjectTarget, setDeleteProjectTarget] = useState<{ id: string; name: string } | null>(null);
-  const installedTools = useMemo(() => tools.filter((t) => t.installed && t.enabled), [tools]);
-  const installedCodingTools = useMemo(
-    () => installedTools.filter((t) => t.category === "coding"),
-    [installedTools]
-  );
-  const installedLobsterTools = useMemo(
-    () => installedTools.filter((t) => t.category === "lobster"),
-    [installedTools]
-  );
   const [orderedPresets, setOrderedPresets] = useState(presets);
   const [orderedProjects, setOrderedProjects] = useState(projects);
-  const [orderedCodingTools, setOrderedCodingTools] = useState(installedCodingTools);
-  const [orderedLobsterTools, setOrderedLobsterTools] = useState(installedLobsterTools);
   const presetReorderQueueRef = useRef<Promise<void>>(Promise.resolve());
   const projectReorderQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [presetsOpen, setPresetsOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [globalWorkspaceOpen, setGlobalWorkspaceOpen] = useState(true);
-  const [lobsterWorkspaceOpen, setLobsterWorkspaceOpen] = useState(true);
-
-  const globalSkillsByAgent = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const tool of installedTools) {
-      map[tool.key] = managedSkills.filter((skill) =>
-        skill.targets.some((target) => target.tool === tool.key)
-      ).length;
-    }
-    return map;
-  }, [installedTools, managedSkills]);
 
   useEffect(() => { setOrderedPresets(presets); }, [presets]);
   useEffect(() => { setOrderedProjects(projects); }, [projects]);
-  useEffect(() => {
-    const stored = localStorage.getItem("skills-manager:tool-order");
-    const storedOrder: string[] = stored ? JSON.parse(stored) : [];
-    const sorted = [
-      ...storedOrder.flatMap((key) => {
-        const t = installedCodingTools.find((t) => t.key === key);
-        return t ? [t] : [];
-      }),
-      ...installedCodingTools.filter((t) => !storedOrder.includes(t.key)),
-    ];
-    setOrderedCodingTools(sorted);
-  }, [installedCodingTools]);
-  useEffect(() => {
-    const stored = localStorage.getItem("skills-manager:lobster-tool-order");
-    const storedOrder: string[] = stored ? JSON.parse(stored) : [];
-    const sorted = [
-      ...storedOrder.flatMap((key) => {
-        const t = installedLobsterTools.find((t) => t.key === key);
-        return t ? [t] : [];
-      }),
-      ...installedLobsterTools.filter((t) => !storedOrder.includes(t.key)),
-    ];
-    setOrderedLobsterTools(sorted);
-  }, [installedLobsterTools]);
 
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination || result.destination.index === result.source.index) return;
@@ -150,26 +109,40 @@ export function Sidebar() {
       });
   };
 
-  const handleToolDragEnd = (category: ToolCategory) => (result: DropResult) => {
-    if (!result.destination || result.destination.index === result.source.index) return;
-    const current = category === "lobster" ? orderedLobsterTools : orderedCodingTools;
-    const reordered = [...current];
-    const [moved] = reordered.splice(result.source.index, 1);
-    reordered.splice(result.destination.index, 0, moved);
-    if (category === "lobster") {
-      setOrderedLobsterTools(reordered);
-      localStorage.setItem("skills-manager:lobster-tool-order", JSON.stringify(reordered.map((t) => t.key)));
-    } else {
-      setOrderedCodingTools(reordered);
-      localStorage.setItem("skills-manager:tool-order", JSON.stringify(reordered.map((t) => t.key)));
-    }
-  };
-
   const NAV_ITEMS = [
-    { name: t("sidebar.dashboard"), path: "/", icon: LayoutDashboard },
-    { name: t("sidebar.mySkills"), path: "/my-skills", icon: Layers },
-    { name: t("sidebar.installSkills"), path: "/install", icon: Download },
-    { name: t("sidebar.backup"), path: "/backup", icon: CloudUpload },
+    {
+      name: t("sidebar.dashboard"),
+      path: "/",
+      icon: LayoutDashboard,
+      isActive: (pathname: string) => pathname === "/",
+    },
+    {
+      name: t("sidebar.mySkills"),
+      path: "/my-skills",
+      icon: Layers,
+      isActive: (pathname: string) => pathname === "/my-skills",
+    },
+    {
+      name: t("sidebar.globalWorkspace"),
+      path: "/global-workspace",
+      icon: Bot,
+      isActive: (pathname: string) =>
+        pathname.startsWith("/global-workspace") || pathname.startsWith("/lobster-workspace"),
+    },
+    {
+      name: t("sidebar.projects"),
+      path: "/projects",
+      icon: FolderOpen,
+      isActive: (pathname: string) =>
+        pathname === "/projects" || pathname.startsWith("/project/"),
+    },
+    {
+      name: t("sidebar.settings"),
+      path: "/settings",
+      icon: Settings,
+      isActive: (pathname: string) => pathname === "/settings",
+      hasDot: Boolean(appUpdate?.has_update),
+    },
   ];
 
   const handleSwitchPreset = (id: string) => {
@@ -181,8 +154,6 @@ export function Sidebar() {
   };
 
   const handleCreatePreset = async (name: string, description?: string, icon?: string) => {
-    // Creating a preset only adds an empty group; it no longer becomes the
-    // active preset, so select it explicitly to open it for editing.
     const created = await api.createPreset(name, description, icon);
     await refreshPresets();
     setViewedPresetId(created.id);
@@ -241,191 +212,56 @@ export function Sidebar() {
     toast.success(t("project.removed"));
   };
 
-  // Renders one workspace category section (Global Workspace for coding agents,
-  // Lobster Agents for lobster agents). Both sections share identical UX —
-  // collapsible heading, "All Agents" overview entry, and a drag-orderable list.
-  const renderToolGroup = (group: {
-    category: ToolCategory;
-    headingLabel: string;
-    allAgentsLabel: string;
-    emptyLabel: string;
-    basePath: string;
-    droppableId: string;
-    tools: ToolInfo[];
-    isOpen: boolean;
-    onToggle: () => void;
-    hideWhenEmpty: boolean;
-  }) => {
-    if (group.hideWhenEmpty && group.tools.length === 0) return null;
-    return (
-      <>
-        <div className="mb-1.5 px-2.5 flex items-center gap-1">
-          <button
-            onClick={group.onToggle}
-            className="flex min-w-0 flex-1 items-center gap-1 text-left outline-none"
-          >
-            {group.isOpen
-              ? <ChevronDown className="h-3 w-3 shrink-0 text-faint" />
-              : <ChevronRight className="h-3 w-3 shrink-0 text-faint" />}
-            <span className="truncate text-[12px] font-semibold tracking-[0.01em] text-muted whitespace-nowrap">
-              {group.headingLabel}
-            </span>
-          </button>
-        </div>
-        {group.isOpen && (
-          <>
-            {/* Pinned overview item */}
-            {(() => {
-              const isActive = location.pathname === group.basePath;
-              return (
-                <Link
-                  to={group.basePath}
-                  className={cn(
-                    "mb-0.5 flex items-center gap-2 px-2.5 py-[7px] rounded-md text-[14px] leading-5 transition-colors outline-none",
-                    isActive
-                      ? "bg-surface-active font-medium text-primary"
-                      : "text-tertiary hover:text-secondary hover:bg-surface-hover"
-                  )}
-                >
-                  <span className={cn(
-                    "flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px] border",
-                    isActive
-                      ? "border-accent/30 bg-accent/10 text-accent"
-                      : "border-border bg-surface text-muted"
-                  )}>
-                    <Globe className="h-3 w-3" />
-                  </span>
-                  <span className="flex-1 truncate">{group.allAgentsLabel}</span>
-                </Link>
-              );
-            })()}
-            {group.tools.length === 0 ? (
-              <p className="px-5 py-1.5 text-[12px] text-faint">{group.emptyLabel}</p>
-            ) : (
-              <DragDropContext onDragEnd={handleToolDragEnd(group.category)}>
-                <Droppable droppableId={group.droppableId}>
-                  {(droppableProvided) => (
-                    <div
-                      className="space-y-0.5"
-                      ref={droppableProvided.innerRef}
-                      {...droppableProvided.droppableProps}
-                    >
-                      {group.tools.map((tool, index) => {
-                        const skillCount = globalSkillsByAgent[tool.key] ?? 0;
-                        const isActive = location.pathname === `${group.basePath}/${tool.key}`;
-                        return (
-                          <Draggable key={tool.key} draggableId={tool.key} index={index}>
-                            {(provided) => (
-                              <div
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                className={cn(
-                                  "group relative flex items-center rounded-md transition-colors",
-                                  isActive ? "bg-surface-active" : "hover:bg-surface-hover"
-                                )}
-                              >
-                                <button
-                                  onClick={() => navigate(`${group.basePath}/${tool.key}`)}
-                                  className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[7px] text-left text-[14px] leading-5 outline-none",
-                                    isActive ? "font-medium text-primary" : "text-tertiary group-hover:text-secondary"
-                                  )}
-                                >
-                                  <AgentIcon
-                                    agentKey={tool.key}
-                                    iconOverride={tool.icon}
-                                    displayName={tool.display_name}
-                                    className={cn(
-                                      "h-[20px] w-[20px] rounded-[4px] border transition-colors",
-                                      isActive ? "border-accent/30 bg-accent/10" : "group-hover:border-border"
-                                    )}
-                                  />
-                                  <span className="flex-1 truncate">{tool.display_name}</span>
-                                  <span className="ml-auto flex h-[18px] w-[32px] shrink-0 items-center justify-end group-hover:hidden">
-                                    {skillCount > 0 && (
-                                      <span className={cn(
-                                        "min-w-[18px] rounded-full px-1.5 text-center text-[12px] font-medium leading-[18px] tabular-nums",
-                                        isActive ? "bg-accent-bg text-accent-light" : "bg-surface-hover text-muted"
-                                      )}>
-                                        {skillCount}
-                                      </span>
-                                    )}
-                                  </span>
-                                </button>
-                                <div className={cn(
-                                  "absolute right-1 flex items-center rounded-md invisible opacity-0 transition-opacity group-hover:visible group-hover:opacity-100",
-                                  isActive ? "bg-surface-active" : "bg-surface-hover"
-                                )}>
-                                  <div
-                                    {...provided.dragHandleProps}
-                                    className="rounded-md p-1 text-faint cursor-grab active:cursor-grabbing"
-                                  >
-                                    <GripVertical className="h-3 w-3" />
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </Draggable>
-                        );
-                      })}
-                      {droppableProvided.placeholder}
-                    </div>
-                  )}
-                </Droppable>
-              </DragDropContext>
-            )}
-          </>
-        )}
-      </>
-    );
-  };
-
   return (
     <>
       <div className="w-[220px] flex-shrink-0 bg-bg-secondary border-r border-border-subtle h-full flex flex-col select-none relative z-10">
         {/* Only macOS needs the extra 28px for overlaid window controls. */}
-        <div className={cn("shrink-0", IS_MACOS ? "h-[38px]" : "h-2.5")} />
-        {/* App logo — follows the platform's title-bar spacing. */}
-        <div className="flex items-center px-3 gap-3 pb-2.5 shrink-0">
+        <div className={cn("shrink-0", IS_MACOS ? "h-[38px]" : "h-3")} />
+        {/* App logo */}
+        <div className="flex items-center px-3.5 gap-2.5 pb-3 shrink-0">
           <img
-            src="/icons/32x32.png"
-            alt="logo"
+            src="/nexo-logo.svg"
+            alt="Nexo"
             className="w-[24px] h-[24px] shrink-0"
           />
-          <span className="text-[17px] font-semibold text-secondary tracking-tight truncate leading-[22px]">
+          <span className="text-[17px] font-semibold text-primary tracking-tight truncate leading-[22px]">
             {t("app.name")}
           </span>
         </div>
 
-        {/* Nav */}
+        {/* Core Navigation (5 primary entries — zero duplicate Agent subtrees) */}
         <div className="px-2.5 space-y-0.5 shrink-0">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive = item.isActive(location.pathname);
             return (
               <Link
                 key={item.path}
                 to={item.path}
                 className={cn(
-                  "flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[14px] leading-5 font-medium transition-colors outline-none",
+                  "flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-[14px] leading-5 font-medium transition-colors outline-none",
                   isActive
-                    ? "bg-surface-active text-primary"
-                    : "text-tertiary hover:text-secondary hover:bg-surface-hover"
+                    ? "bg-accent-bg text-accent-light"
+                    : "text-tertiary hover:text-primary hover:bg-surface-hover"
                 )}
               >
                 <Icon className={cn("w-4 h-4 shrink-0", isActive ? "text-accent" : "text-muted")} />
-                {item.name}
+                <span className="truncate">{item.name}</span>
+                {item.hasDot && (
+                  <span
+                    className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
+                    title={t("settings.updateAvailable", { version: appUpdate?.latest_version ?? "" })}
+                  />
+                )}
               </Link>
             );
           })}
         </div>
 
-        {/* Divider */}
         <div className="mx-3 mt-3.5 mb-2.5 border-t border-border-subtle" />
 
-        {/* Scrollable section */}
+        {/* Scrollable Workspace Shortcuts: Presets & Projects */}
         <div className="px-2.5 flex-1 overflow-y-auto scrollbar-hide min-h-0">
-
           {/* ── Presets ── */}
           <div className="mb-1.5 px-2.5 flex items-center gap-1">
             <button
@@ -435,7 +271,7 @@ export function Sidebar() {
               {presetsOpen
                 ? <ChevronDown className="h-3 w-3 shrink-0 text-faint" />
                 : <ChevronRight className="h-3 w-3 shrink-0 text-faint" />}
-              <span className="truncate text-[12px] font-semibold tracking-[0.01em] text-muted whitespace-nowrap">
+              <span className="truncate text-[12px] font-semibold tracking-[0.01em] text-faint whitespace-nowrap">
                 {t("sidebar.presets")}
               </span>
             </button>
@@ -461,7 +297,7 @@ export function Sidebar() {
                                 ref={provided.innerRef}
                                 {...provided.draggableProps}
                                 className={cn(
-                                  "group relative flex items-center rounded-md transition-colors",
+                                  "group relative flex items-center rounded-lg transition-colors",
                                   isActive ? "bg-surface-active" : "hover:bg-surface-hover"
                                 )}
                               >
@@ -469,16 +305,16 @@ export function Sidebar() {
                                   onClick={() => handleSwitchPreset(preset.id)}
                                   title={preset.description || undefined}
                                   className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[7px] text-left text-[14px] leading-5 outline-none",
-                                    isActive ? "font-medium text-primary" : "text-tertiary group-hover:text-secondary"
+                                    "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[7px] text-left text-[13px] leading-5 outline-none",
+                                    isActive ? "font-medium text-primary" : "text-tertiary group-hover:text-primary"
                                   )}
                                 >
                                   <span
                                     className={cn(
-                                      "flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px] border",
+                                      "flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px]",
                                       isActive
                                         ? `${presetIcon.activeClass} ${presetIcon.colorClass}`
-                                        : "border-border bg-surface text-muted group-hover:border-border group-hover:text-tertiary"
+                                        : "bg-surface text-muted group-hover:text-primary"
                                     )}
                                   >
                                     <PresetIcon className="h-3 w-3" />
@@ -491,7 +327,7 @@ export function Sidebar() {
                                           "min-w-[18px] rounded-full px-1.5 text-center text-[12px] font-medium leading-[18px] tabular-nums",
                                           isActive
                                             ? "bg-accent-bg text-accent-light"
-                                            : "bg-surface-hover text-muted"
+                                            : "text-faint"
                                         )}
                                       >
                                         {preset.skill_count}
@@ -518,7 +354,7 @@ export function Sidebar() {
                                   </button>
                                   <button
                                     onClick={(event) => handleDeleteClick(event, preset)}
-                                    className="rounded-md p-1 text-faint transition hover:text-red-600 dark:hover:text-red-400"
+                                    className="rounded-md p-1 text-faint transition hover:text-danger"
                                     title={t("common.delete")}
                                   >
                                     <Trash2 className="h-3 w-3" />
@@ -536,7 +372,7 @@ export function Sidebar() {
               </DragDropContext>
               <button
                 onClick={() => setShowCreate(true)}
-                className="flex items-center gap-2 px-2.5 py-[7px] mt-1 rounded-md text-[14px] leading-5 text-muted hover:text-secondary hover:bg-surface-hover transition-colors w-full outline-none"
+                className="flex items-center gap-2 px-2.5 py-[6px] mt-1 rounded-lg text-[13px] leading-5 text-muted hover:text-primary hover:bg-surface-hover transition-colors w-full outline-none"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {t("sidebar.newPreset")}
@@ -544,45 +380,6 @@ export function Sidebar() {
             </>
           )}
 
-          {/* Divider */}
-          <div className="mx-0.5 mt-3.5 mb-2.5 border-t border-border-subtle" />
-
-          {renderToolGroup({
-            category: "coding",
-            headingLabel: t("sidebar.globalWorkspace"),
-            allAgentsLabel: t("globalWorkspace.allAgents"),
-            emptyLabel: t("globalWorkspace.noAgents"),
-            basePath: "/global-workspace",
-            droppableId: "global-workspace-tools",
-            tools: orderedCodingTools,
-            isOpen: globalWorkspaceOpen,
-            onToggle: () => setGlobalWorkspaceOpen((v) => !v),
-            // Always show the Global Workspace section (even when empty) so users
-            // with no detected coding agents still see the "All Agents" entry.
-            hideWhenEmpty: false,
-          })}
-
-          {installedLobsterTools.length > 0 && (
-            <>
-              {/* Divider */}
-              <div className="mx-0.5 mt-3.5 mb-2.5 border-t border-border-subtle" />
-
-              {renderToolGroup({
-                category: "lobster",
-                headingLabel: t("sidebar.lobsterAgents"),
-                allAgentsLabel: t("lobsterWorkspace.allAgents"),
-                emptyLabel: t("lobsterWorkspace.noAgents"),
-                basePath: "/lobster-workspace",
-                droppableId: "lobster-workspace-tools",
-                tools: orderedLobsterTools,
-                isOpen: lobsterWorkspaceOpen,
-                onToggle: () => setLobsterWorkspaceOpen((v) => !v),
-                hideWhenEmpty: true,
-              })}
-            </>
-          )}
-
-          {/* Divider */}
           <div className="mx-0.5 mt-3.5 mb-2.5 border-t border-border-subtle" />
 
           {/* ── Projects ── */}
@@ -594,7 +391,7 @@ export function Sidebar() {
               {projectsOpen
                 ? <ChevronDown className="h-3 w-3 shrink-0 text-faint" />
                 : <ChevronRight className="h-3 w-3 shrink-0 text-faint" />}
-              <span className="truncate text-[12px] font-semibold tracking-[0.01em] text-muted whitespace-nowrap">
+              <span className="truncate text-[12px] font-semibold tracking-[0.01em] text-faint whitespace-nowrap">
                 {t("sidebar.projects")}
               </span>
             </button>
@@ -619,25 +416,25 @@ export function Sidebar() {
                                 ref={provided.innerRef}
                                 {...provided.draggableProps}
                                 className={cn(
-                                  "group relative flex items-center rounded-md transition-colors",
+                                  "group relative flex items-center rounded-lg transition-colors",
                                   isActive ? "bg-surface-active" : "hover:bg-surface-hover"
                                 )}
                               >
                                 <button
                                   onClick={() => navigate(`/project/${project.id}`)}
                                   className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[7px] text-left text-[14px] leading-5 outline-none",
-                                    isActive ? "font-medium text-primary" : "text-tertiary group-hover:text-secondary"
+                                    "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[7px] text-left text-[13px] leading-5 outline-none",
+                                    isActive ? "font-medium text-primary" : "text-tertiary group-hover:text-primary"
                                   )}
                                 >
                                   <span
                                     className={cn(
-                                      "flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px] border",
+                                      "flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px]",
                                       isActive
                                         ? project.workspace_type === "linked"
-                                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
-                                          : "border-blue-500/30 bg-blue-500/10 text-blue-500"
-                                        : "border-border bg-surface text-muted group-hover:border-border group-hover:text-tertiary"
+                                          ? "bg-success-bg text-success"
+                                          : "bg-accent-bg text-accent"
+                                        : "bg-surface text-muted group-hover:text-primary"
                                     )}
                                   >
                                     {project.workspace_type === "linked"
@@ -645,7 +442,7 @@ export function Sidebar() {
                                       : <FolderOpen className="h-3 w-3" />}
                                   </span>
                                   <span className="flex-1 truncate">{project.name}</span>
-                                  <span className="ml-auto flex h-[18px] w-[52px] shrink-0 items-center justify-end gap-2 group-hover:hidden">
+                                  <span className="ml-auto flex h-[18px] w-[48px] shrink-0 items-center justify-end gap-2 group-hover:hidden">
                                     {healthIndicator && (
                                       <span
                                         className={cn("h-1.5 w-1.5 shrink-0 rounded-full", healthIndicator.color)}
@@ -655,10 +452,10 @@ export function Sidebar() {
                                     {project.skill_count > 0 && (
                                       <span
                                         className={cn(
-                                          "min-w-[24px] rounded-full px-1.5 text-center text-[12px] font-medium leading-[18px] tabular-nums",
+                                          "min-w-[20px] rounded-full px-1.5 text-center text-[12px] font-medium leading-[18px] tabular-nums",
                                           isActive
                                             ? "bg-accent-bg text-accent-light"
-                                            : "bg-surface-hover text-muted"
+                                            : "text-faint"
                                         )}
                                       >
                                         {project.skill_count}
@@ -682,7 +479,7 @@ export function Sidebar() {
                                       e.stopPropagation();
                                       setDeleteProjectTarget(project);
                                     }}
-                                    className="rounded-md p-1 text-faint transition hover:text-red-600 dark:hover:text-red-400"
+                                    className="rounded-md p-1 text-faint transition hover:text-danger"
                                     title={t("common.delete")}
                                   >
                                     <Trash2 className="h-3 w-3" />
@@ -700,43 +497,82 @@ export function Sidebar() {
               </DragDropContext>
               <button
                 onClick={() => setShowAddProject(true)}
-                className="flex items-center gap-2 px-2.5 py-[7px] mt-1 rounded-md text-[14px] leading-5 text-muted hover:text-secondary hover:bg-surface-hover transition-colors w-full outline-none"
+                className="flex items-center gap-2 px-2.5 py-[6px] mt-1 rounded-lg text-[13px] leading-5 text-muted hover:text-primary hover:bg-surface-hover transition-colors w-full outline-none"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {t("sidebar.addProject")}
               </button>
             </>
           )}
-
         </div>
 
-        {/* Settings */}
-        <div className="p-2.5 border-t border-border-subtle shrink-0">
+        {/* Utility footer: Unified Skill Acquisition + Backup + Command Palette + Theme + GitHub */}
+        <div className="px-2.5 py-2 border-t border-border-subtle shrink-0 flex items-center gap-1">
           <Link
-            to="/settings"
+            to="/install"
+            title={t("sidebar.installSkills")}
             className={cn(
-              "flex items-center gap-2.5 px-2.5 py-[7px] rounded-md text-[14px] leading-5 font-medium transition-colors outline-none",
-              location.pathname === "/settings"
-                ? "bg-surface-active text-primary"
-                : "text-tertiary hover:text-secondary hover:bg-surface-hover"
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors outline-none",
+              location.pathname === "/install"
+                ? "bg-accent-bg text-accent-light"
+                : "text-tertiary hover:text-primary hover:bg-surface-hover"
             )}
           >
-            <Settings
-              className={cn(
-                "w-4 h-4 shrink-0",
-                location.pathname === "/settings" ? "text-accent" : "text-muted"
-              )}
-            />
-            {t("sidebar.settings")}
-            {/* A newer app version exists. Amber = "有更新" per the UI spec;
-                the dot only points at Settings, where the user decides. */}
-            {appUpdate?.has_update && (
-              <span
-                className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
-                title={t("settings.updateAvailable", { version: appUpdate.latest_version })}
-              />
-            )}
+            <Download className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t("sidebar.installSkills")}</span>
           </Link>
+          <Link
+            to="/backup"
+            title={t("sidebar.backup")}
+            className={cn(
+              "flex items-center justify-center rounded-lg p-1.5 transition-colors outline-none",
+              location.pathname === "/backup"
+                ? "bg-accent-bg text-accent"
+                : "text-muted hover:text-primary hover:bg-surface-hover"
+            )}
+          >
+            <CloudUpload className="h-3.5 w-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("agent-hub:open-command-palette"))}
+            title={`${t("agentHub.sidebar.commandPalette")} (⌘K)`}
+            className="flex items-center justify-center rounded-lg p-1.5 text-muted hover:text-primary hover:bg-surface-hover transition-colors outline-none"
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+            title={
+              resolvedTheme === "dark"
+                ? t("agentHub.sidebar.switchToLight")
+                : t("agentHub.sidebar.switchToDark")
+            }
+            className="flex items-center justify-center rounded-lg p-1.5 text-muted hover:text-primary hover:bg-surface-hover transition-colors outline-none"
+          >
+            {resolvedTheme === "dark" ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <a
+            href="https://github.com/dyuzhou/Nexo"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (shouldUseNativeTauri()) {
+                e.preventDefault();
+                void safeOpenUrl("https://github.com/dyuzhou/Nexo");
+              }
+            }}
+            title="GitHub · dyuzhou/Nexo"
+            aria-label="GitHub"
+            className="flex items-center justify-center rounded-lg p-1.5 text-muted hover:text-primary hover:bg-surface-hover transition-colors outline-none"
+          >
+            <Github className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
 

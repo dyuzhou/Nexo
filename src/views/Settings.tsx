@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect } from "react";
 import {
   Folder,
   FolderOpen,
@@ -22,44 +22,28 @@ import {
   Type,
   Pencil,
   RotateCcw,
-  Plus,
-  Trash2,
   X,
   Check,
   ChevronDown,
   ChevronRight,
-  GripVertical,
   Sparkles,
+  Bot,
 } from "lucide-react";
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  arrayMove,
-  rectSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { getVersion } from "@tauri-apps/api/app";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { listen } from "@tauri-apps/api/event";
-import { writeText as clipboardWriteText } from "@tauri-apps/plugin-clipboard-manager";
-import { check as checkUpdater } from "@tauri-apps/plugin-updater";
-import { open as dialogOpen, confirm as dialogConfirm } from "@tauri-apps/plugin-dialog";
+import {
+  isTauriRuntime,
+  safeGetVersion as getVersion,
+  safeOpenUrl as openUrl,
+  safeListen as listen,
+  safeClipboardWriteText as clipboardWriteText,
+  safeCheckUpdater as checkUpdater,
+  safeDialogOpen as dialogOpen,
+} from "../lib/tauriPlugins";
 import { useNavigate } from "react-router-dom";
 import { cn, compactHomePath } from "../utils";
 import { useApp } from "../context/AppContext";
 import { useThemeContext } from "../context/ThemeContext";
-import { AgentIcon } from "../components/AgentIcon";
-import { AgentIconPicker } from "../components/AgentIconPicker";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { WhatsNewDialog } from "../components/WhatsNewDialog";
 import { loadChangelog, selectWhatsNew, type ChangelogEntry } from "../lib/changelog";
@@ -78,90 +62,15 @@ const CAN_INSTALL_IN_APP = IS_WINDOWS || IS_MACOS;
 
 const RESTART_TOAST_ID = "app-update-restart";
 
-interface SortableAgentCardProps {
-  agentKey: string;
-  dragLabel: string;
-  children: (dragHandle: React.ReactNode) => React.ReactNode;
-}
-
-function SortableAgentCard({ agentKey, dragLabel, children }: SortableAgentCardProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: agentKey });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : undefined,
-  };
-
-  const handle = (
-    <button
-      type="button"
-      ref={setActivatorNodeRef}
-      {...listeners}
-      onClick={(e) => e.stopPropagation()}
-      className="mt-0.5 flex shrink-0 cursor-grab items-center justify-center rounded-md text-faint outline-none transition-colors hover:text-muted active:cursor-grabbing"
-      title={dragLabel}
-      aria-label={dragLabel}
-    >
-      <GripVertical className="h-3.5 w-3.5" />
-    </button>
-  );
-
-  return (
-    <div ref={setNodeRef} style={style} {...attributes} className="h-full">
-      {children(handle)}
-    </div>
-  );
-}
-
-interface AgentGroupDndProps {
-  items: api.ToolInfo[];
-  sensors: ReturnType<typeof useSensors>;
-  dragLabel: string;
-  onDragEnd: (event: DragEndEvent, groupKeys: string[]) => void;
-  renderAgentCard: (agent: api.ToolInfo, dragHandle?: React.ReactNode) => React.ReactNode;
-}
-
-function AgentGroupDnd({ items, sensors, dragLabel, onDragEnd, renderAgentCard }: AgentGroupDndProps) {
-  const groupKeys = items.map((t) => t.key);
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={(e) => onDragEnd(e, groupKeys)}
-    >
-      <SortableContext items={groupKeys} strategy={rectSortingStrategy}>
-        <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((agent) => (
-            <SortableAgentCard key={agent.key} agentKey={agent.key} dragLabel={dragLabel}>
-              {(handle) => renderAgentCard(agent, handle)}
-            </SortableAgentCard>
-          ))}
-        </div>
-      </SortableContext>
-    </DndContext>
-  );
-}
-
 export function Settings() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { tools, refreshTools, refreshManagedSkills, openHelp, appUpdate, refreshAppUpdate } = useApp();
-  const [togglingTools, setTogglingTools] = useState<Set<string>>(new Set());
+  const { tools, refreshManagedSkills, refreshAppData, openHelp, appUpdate, refreshAppUpdate } = useApp();
   const { theme, setTheme } = useThemeContext();
   const [syncMode, setSyncMode] = useState("symlink");
   const [savingSyncMode, setSavingSyncMode] = useState(false);
   const [closeAction, setCloseAction] = useState("");
   const [showTrayIcon, setShowTrayIcon] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [openingRepo, setOpeningRepo] = useState(false);
   const [openingGithub, setOpeningGithub] = useState(false);
   const [reportingIssue, setReportingIssue] = useState(false);
@@ -192,159 +101,14 @@ export function Settings() {
   const [autoUpdateInterval, setAutoUpdateInterval] = useState("off");
   const [autoUpdateApply, setAutoUpdateApply] = useState("off");
   const [autoUpdateLastRun, setAutoUpdateLastRun] = useState<string | null>(null);
-  // Agent path editing
-  const [editingPathKey, setEditingPathKey] = useState<string | null>(null);
-  const [editingPathValue, setEditingPathValue] = useState("");
-  // Project path editing (custom agents only)
-  const [editingProjectPathKey, setEditingProjectPathKey] = useState<string | null>(null);
-  const [editingProjectPathValue, setEditingProjectPathValue] = useState("");
-  // Custom agent dialog
-  const [showAddCustom, setShowAddCustom] = useState(false);
-  const [customName, setCustomName] = useState("");
-  const [customPath, setCustomPath] = useState("");
-  const [customProjectPath, setCustomProjectPath] = useState("");
-  const [customIcon, setCustomIcon] = useState<string | null>(null);
-  const [addingCustom, setAddingCustom] = useState(false);
-  const [editingIconFor, setEditingIconFor] = useState<string | null>(null);
-  const [showMoreAgents, setShowMoreAgents] = useState(false);
 
-  const GITHUB_URL = "https://github.com/xingkongliang/skills-manager";
+  const GITHUB_URL = "https://github.com/dyuzhou/Nexo";
   const WEBSITE_URL = "https://skillsmanager.dev";
-
-  const startEditPath = useCallback((key: string, currentPath: string) => {
-    setEditingPathKey(key);
-    setEditingPathValue(currentPath);
-  }, []);
-
-  const handleSavePath = async () => {
-    if (!editingPathKey || !editingPathValue.trim()) return;
-    try {
-      await api.setCustomToolPath(editingPathKey, editingPathValue.trim());
-      await refreshTools();
-      toast.success(t("settings.pathSaved"));
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setEditingPathKey(null);
-    }
-  };
-
-  const startEditProjectPath = useCallback((key: string, currentPath: string | null) => {
-    setEditingProjectPathKey(key);
-    setEditingProjectPathValue(currentPath ?? "");
-  }, []);
-
-  const handleSaveProjectPath = async () => {
-    if (!editingProjectPathKey) return;
-    const trimmed = editingProjectPathValue.trim();
-    try {
-      await api.setCustomToolProjectPath(editingProjectPathKey, trimmed || null);
-      await refreshTools();
-      toast.success(t("settings.pathSaved"));
-      setEditingProjectPathKey(null);
-    } catch (e) {
-      toast.error(String(e));
-    }
-  };
-
-  const handleResetProjectPath = async (key: string) => {
-    try {
-      await api.resetCustomToolProjectPath(key);
-      await refreshTools();
-      toast.success(t("settings.projectPathReset"));
-    } catch {
-      toast.error(t("common.error"));
-    }
-  };
-
-  const handleResetPath = async (key: string) => {
-    try {
-      await api.resetCustomToolPath(key);
-      await refreshTools();
-      toast.success(t("settings.pathReset"));
-    } catch {
-      toast.error(t("common.error"));
-    }
-  };
 
   const handleBrowsePath = async (setter: (v: string) => void) => {
     const selected = await dialogOpen({ directory: true, multiple: false });
     if (selected && typeof selected === "string") {
       setter(selected);
-    }
-  };
-
-  const generateCustomAgentKey = useCallback(
-    (name: string) => {
-      const base = name
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_+|_+$/g, "");
-      const seed = base || "agent";
-      const existingKeys = new Set(tools.map((tool) => tool.key));
-      if (!existingKeys.has(seed)) return seed;
-      let n = 2;
-      while (existingKeys.has(`${seed}_${n}`)) n += 1;
-      return `${seed}_${n}`;
-    },
-    [tools]
-  );
-
-  const handleAddCustomAgent = async () => {
-    const trimName = customName.trim();
-    const trimPath = customPath.trim();
-    const trimProjectPath = customProjectPath.trim();
-    if (!trimName || !trimPath) return;
-    const trimKey = generateCustomAgentKey(trimName);
-    setAddingCustom(true);
-    try {
-      await api.addCustomTool(trimKey, trimName, trimPath, trimProjectPath || undefined, customIcon);
-      await refreshTools();
-      toast.success(t("settings.customAgentAdded"));
-      setShowAddCustom(false);
-      setCustomName("");
-      setCustomPath("");
-      setCustomProjectPath("");
-      setCustomIcon(null);
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setAddingCustom(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!editingIconFor) return;
-    const handlePointer = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-icon-picker-root]")) {
-        setEditingIconFor(null);
-      }
-    };
-    document.addEventListener("mousedown", handlePointer);
-    return () => document.removeEventListener("mousedown", handlePointer);
-  }, [editingIconFor]);
-
-  const handleChangeAgentIcon = async (key: string, icon: string | null) => {
-    try {
-      await api.setCustomToolIcon(key, icon);
-      await refreshTools();
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setEditingIconFor(null);
-    }
-  };
-
-  const handleRemoveCustomAgent = async (key: string, name: string) => {
-    const shouldRemove = await dialogConfirm(t("settings.removeCustomAgentConfirm", { name }));
-    if (!shouldRemove) return;
-    try {
-      await api.removeCustomTool(key);
-      await refreshTools();
-      toast.success(t("settings.customAgentRemoved"));
-    } catch {
-      toast.error(t("common.error"));
     }
   };
 
@@ -406,39 +170,6 @@ export function Settings() {
     }).catch(() => {});
   }, []);
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await refreshTools();
-    setRefreshing(false);
-    toast.success(t("common.success"));
-  };
-
-  const handleToggleTool = async (key: string, enabled: boolean) => {
-    setTogglingTools((prev) => new Set(prev).add(key));
-    try {
-      await api.setToolEnabled(key, enabled);
-      await refreshTools();
-    } catch {
-      toast.error(t("common.error"));
-    } finally {
-      setTogglingTools((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }
-  };
-
-  const handleToggleAllTools = async (enabled: boolean) => {
-    try {
-      await api.setAllToolsEnabled(enabled);
-      await refreshTools();
-      toast.success(t("common.success"));
-    } catch {
-      toast.error(t("common.error"));
-    }
-  };
-
   const handleSyncModeChange = async (mode: string) => {
     if (savingSyncMode) return;
     setSyncMode(mode);
@@ -470,10 +201,13 @@ export function Settings() {
     }
   };
 
-  const handleLanguageChange = (lng: string) => {
+  const handleLanguageChange = async (lng: string) => {
     localStorage.setItem("language", lng);
-    i18n.changeLanguage(lng);
-    api.setSettings("language", lng);
+    await i18n.changeLanguage(lng);
+    await api.setSettings("language", lng);
+    if (!isTauriRuntime()) {
+      await refreshAppData();
+    }
   };
 
   const handleTextSizeChange = (size: string) => {
@@ -646,7 +380,7 @@ export function Settings() {
             enabledCustomCount > 0 ? `${enabledCustomCount} custom` : "",
           ].filter(Boolean).join(", ");
       const parts = [
-        "**Diagnostics** (auto-collected by Skills Manager)",
+        "**Diagnostics** (auto-collected by Nexo)",
         "",
         `- App version: \`${info.app_version}\``,
         `- OS: \`${info.os} ${info.os_version} (${info.arch})\``,
@@ -839,11 +573,8 @@ export function Settings() {
     { value: "dark", label: t("settings.themeDark"), icon: Moon },
     { value: "system", label: t("settings.themeSystem"), icon: Monitor },
   ];
-  const installedTools = useMemo(() => tools.filter((tool) => tool.installed), [tools]);
-  const enabledTools = useMemo(
-    () => installedTools.filter((tool) => tool.enabled),
-    [installedTools]
-  );
+  const installedTools = tools.filter((tool) => tool.installed);
+  const enabledTools = installedTools.filter((tool) => tool.enabled);
   const autoUpdateIntervalOptions = [
     { value: "off", label: t("settings.autoUpdate.intervalOff") },
     { value: "1h", label: t("settings.autoUpdate.interval1h") },
@@ -854,298 +585,9 @@ export function Settings() {
     { value: "off", label: t("settings.autoUpdate.applyOff") },
     { value: "on", label: t("settings.autoUpdate.applyOn") },
   ] as const;
-  const customTools = useMemo(() => tools.filter((tool) => tool.is_custom), [tools]);
-  const builtInTools = useMemo(() => tools.filter((tool) => !tool.is_custom), [tools]);
-  // Grouped by what is actually on this machine rather than by a hand-kept
-  // "mainstream" list. A settings page reader cares about the agents they have,
-  // and that list stays correct without anyone re-curating it as products rise
-  // and fall. Both groups keep the backend's order, which is ranked by how
-  // widely used each agent is (see DEFAULT_PRIORITY_ORDER) and overridden by
-  // whatever the user has dragged.
-  const detectedTools = useMemo(
-    () => builtInTools.filter((tool) => tool.installed),
-    [builtInTools]
-  );
-  const undetectedTools = useMemo(
-    () => builtInTools.filter((tool) => !tool.installed),
-    [builtInTools]
-  );
-
-  const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
-
-  const handleAgentDragEnd = useCallback(
-    async (event: DragEndEvent, groupKeys: string[]) => {
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIdx = groupKeys.indexOf(String(active.id));
-      const newIdx = groupKeys.indexOf(String(over.id));
-      if (oldIdx < 0 || newIdx < 0) return;
-
-      const newGroupKeys = arrayMove(groupKeys, oldIdx, newIdx);
-      const fullOrder = tools.map((t) => t.key);
-      const groupKeySet = new Set(groupKeys);
-      let cursor = 0;
-      const newFullOrder = fullOrder.map((k) =>
-        groupKeySet.has(k) ? newGroupKeys[cursor++] : k
-      );
-
-      try {
-        await api.setToolOrder(newFullOrder);
-        await refreshTools();
-      } catch (e) {
-        toast.error(getErrorMessage(e, t("common.error")));
-      }
-    },
-    [tools, refreshTools, t]
-  );
   const displayedRepoPath = centralRepoPath
     ? compactHomePath(centralRepoPath)
     : t("common.loading");
-
-  const renderAgentCard = (agent: typeof tools[number], dragHandle?: React.ReactNode) => (
-    <div
-      className={cn(
-        "group relative flex h-full flex-col gap-1.5 rounded-xl border px-3.5 py-3 transition-colors",
-        agent.installed && agent.enabled
-          ? "border-border bg-surface"
-          : agent.installed
-            ? "border-border-subtle bg-surface"
-            : "border-border-subtle bg-bg-secondary"
-      )}
-    >
-      <div className="flex items-start gap-2.5">
-        {dragHandle}
-        {agent.is_custom ? (
-          <div className="relative mt-px shrink-0" data-icon-picker-root>
-            <button
-              type="button"
-              onClick={() =>
-                setEditingIconFor((current) => (current === agent.key ? null : agent.key))
-              }
-              title={t("settings.changeAgentIcon")}
-              className="outline-none"
-            >
-              <AgentIcon
-                agentKey={agent.key}
-                iconOverride={agent.icon}
-                displayName={agent.display_name}
-                className="h-6 w-6 rounded-md ring-offset-1 hover:ring-2 hover:ring-accent"
-              />
-            </button>
-            {editingIconFor === agent.key && (
-              <div className="absolute left-0 top-full z-10 mt-1 w-56 rounded-lg border border-border bg-surface p-1.5 shadow-lg">
-                <AgentIconPicker
-                  value={agent.icon}
-                  onChange={(icon) => void handleChangeAgentIcon(agent.key, icon)}
-                />
-              </div>
-            )}
-          </div>
-        ) : (
-          <AgentIcon
-            agentKey={agent.key}
-            displayName={agent.display_name}
-            className="mt-px h-6 w-6 shrink-0 rounded-md"
-          />
-        )}
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3
-              className={cn(
-                "truncate text-[14px] font-semibold",
-                agent.installed ? "text-primary" : "text-muted"
-              )}
-            >
-              {agent.display_name}
-            </h3>
-            {/* Enabled/disabled is carried by the switch; only "not installed" adds info. */}
-            {!agent.installed && (
-              <span className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-muted">
-                {t("settings.notInstalled")}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-0.5 flex flex-wrap items-center gap-1">
-            {agent.is_custom && (
-              <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                {t("settings.customAgent")}
-              </span>
-            )}
-            {agent.is_custom && agent.project_relative_skills_dir && (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                {t("settings.projectAgentSupported")}
-              </span>
-            )}
-            {agent.has_path_override && !agent.is_custom && (
-              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                {t("settings.pathOverridden")}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {agent.is_custom && (
-          <button
-            onClick={() => handleRemoveCustomAgent(agent.key, agent.display_name)}
-            className="mt-0.5 shrink-0 p-0.5 text-muted opacity-0 outline-none transition-opacity hover:text-red-500 group-hover:opacity-100"
-            title={t("settings.removeCustomAgent")}
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        )}
-
-        <ToggleSwitch
-          className="mt-0.5"
-          checked={agent.installed && agent.enabled}
-          disabled={!agent.installed}
-          loading={togglingTools.has(agent.key)}
-          onChange={() => handleToggleTool(agent.key, !agent.enabled)}
-          title={
-            !agent.installed
-              ? (t("settings.notInstalled") as string)
-              : agent.enabled
-                ? (t("settings.disableAgent") as string)
-                : (t("settings.enableAgent") as string)
-          }
-        />
-      </div>
-
-      <div className="space-y-1">
-        {/* Global skills path */}
-        {editingPathKey === agent.key ? (
-          <div className="flex items-center gap-1">
-            <input
-              type="text"
-              value={editingPathValue}
-              onChange={(e) => setEditingPathValue(e.target.value)}
-              className="h-7 min-w-0 flex-1 rounded-lg border border-border-subtle bg-background px-1.5 text-[12px] font-mono text-secondary outline-none focus:border-accent"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSavePath();
-                if (e.key === "Escape") setEditingPathKey(null);
-              }}
-            />
-            <button
-              onClick={() => handleBrowsePath(setEditingPathValue)}
-              className="shrink-0 p-1 text-muted hover:text-accent outline-none"
-              title={t("settings.selectFolder")}
-            >
-              <FolderOpen className="h-3 w-3" />
-            </button>
-            <button
-              onClick={handleSavePath}
-              className="shrink-0 p-1 text-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 outline-none"
-            >
-              <Check className="h-3 w-3" />
-            </button>
-            <button
-              onClick={() => setEditingPathKey(null)}
-              className="shrink-0 p-1 text-muted hover:text-secondary outline-none"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1">
-            <p
-              className="min-w-0 flex-1 truncate text-[12px] font-mono leading-tight text-muted"
-              title={agent.skills_dir}
-            >
-              {compactHomePath(agent.skills_dir)}
-            </p>
-            <button
-              type="button"
-              onClick={() => startEditPath(agent.key, agent.skills_dir)}
-              className="shrink-0 p-0.5 text-muted hover:text-accent outline-none opacity-0 transition-opacity group-hover:opacity-100"
-              title={t("settings.editPath")}
-            >
-              <Pencil className="h-3 w-3" />
-            </button>
-            {agent.has_path_override && !agent.is_custom && (
-              <button
-                type="button"
-                onClick={() => handleResetPath(agent.key)}
-                className="shrink-0 p-0.5 text-muted hover:text-amber-500 outline-none opacity-0 transition-opacity group-hover:opacity-100"
-                title={t("settings.resetPath")}
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Project-relative skills path — always rendered so every card is the
-            same height, installed or not. */}
-        {editingProjectPathKey === agent.key ? (
-            <div className="flex items-center gap-1">
-              <input
-                type="text"
-                value={editingProjectPathValue}
-                onChange={(e) => setEditingProjectPathValue(e.target.value)}
-                placeholder={t("settings.projectSkillsPathPlaceholder")}
-                className="h-7 min-w-0 flex-1 rounded-lg border border-border-subtle bg-background px-1.5 text-[12px] font-mono text-secondary outline-none focus:border-accent"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSaveProjectPath();
-                  if (e.key === "Escape") setEditingProjectPathKey(null);
-                }}
-              />
-              <button
-                onClick={handleSaveProjectPath}
-                className="shrink-0 p-1 text-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 outline-none"
-              >
-                <Check className="h-3 w-3" />
-              </button>
-              <button
-                onClick={() => setEditingProjectPathKey(null)}
-                className="shrink-0 p-1 text-muted hover:text-secondary outline-none"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1">
-              <p
-                className="min-w-0 flex-1 truncate text-[12px] font-mono leading-tight text-muted"
-                title={agent.project_relative_skills_dir ?? t("settings.projectSkillsPathDesc")}
-              >
-                {agent.project_relative_skills_dir
-                  ? !agent.is_custom && !agent.has_project_path_override
-                    ? t("settings.projectSkillsPathDefault", {
-                        path: agent.project_relative_skills_dir,
-                      })
-                    : t("settings.projectSkillsPathValue", {
-                        path: agent.project_relative_skills_dir,
-                      })
-                  : t("settings.projectSkillsPathEmpty")}
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  startEditProjectPath(agent.key, agent.project_relative_skills_dir)
-                }
-                className="shrink-0 p-0.5 text-muted hover:text-accent outline-none opacity-0 transition-opacity group-hover:opacity-100"
-                title={t("settings.editPath")}
-              >
-                <Pencil className="h-3 w-3" />
-              </button>
-              {!agent.is_custom && agent.has_project_path_override && (
-                <button
-                  type="button"
-                  onClick={() => handleResetProjectPath(agent.key)}
-                  className="shrink-0 p-0.5 text-muted hover:text-amber-500 outline-none opacity-0 transition-opacity group-hover:opacity-100"
-                  title={t("settings.resetPath")}
-                >
-                  <RotateCcw className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          )}
-      </div>
-    </div>
-  );
 
   return (
     <div className="app-page app-page-narrow">
@@ -1157,181 +599,30 @@ export function Settings() {
       </div>
 
       <div className="space-y-6">
-        {/* Agent status */}
+        {/* Agent Management shortcut (single source of truth at /global-workspace) */}
         <section>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="app-section-title">
-                {t("settings.supportedAgents")} ({installedTools.length}/{tools.length})
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => setShowAddCustom(true)}
-                className="flex items-center gap-1 text-[13px] text-accent hover:text-accent-light transition-colors font-medium outline-none"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t("settings.addCustomAgent")}
-              </button>
-              <button
-                onClick={() => handleToggleAllTools(true)}
-                className="text-[13px] text-accent hover:text-accent-light transition-colors font-medium outline-none"
-              >
-                {t("settings.enableAll")}
-              </button>
-              <button
-                onClick={() => handleToggleAllTools(false)}
-                className="text-[13px] text-muted hover:text-secondary transition-colors font-medium outline-none"
-              >
-                {t("settings.disableAll")}
-              </button>
-              <button
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="flex items-center gap-1.5 text-[13px] text-accent hover:text-accent-light transition-colors font-medium outline-none"
-              >
-                {refreshing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5" />
-                )}
-                {t("settings.refresh")}
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3 flex flex-wrap items-center gap-3 text-[13px] text-muted">
-            <span>{t("settings.detectedAgents")} <span className="font-medium text-secondary">{installedTools.length}</span></span>
-            <span>{t("settings.enabledAgents")} <span className="font-medium text-secondary">{enabledTools.length}</span></span>
-            <span>{t("settings.customAgents")} <span className="font-medium text-secondary">{customTools.length}</span></span>
-          </div>
-
-          {/* Add custom agent form */}
-          {showAddCustom && (
-            <div className="app-panel p-4 mb-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[13px] font-medium text-secondary">{t("settings.addCustomAgent")}</h3>
-                <button onClick={() => setShowAddCustom(false)} className="text-muted hover:text-secondary outline-none">
-                  <X className="w-3.5 h-3.5" />
-                </button>
+          <div className="app-panel flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-bg text-accent">
+                <Bot className="h-4 w-4" />
               </div>
-              <div>
-                <label className="text-[12px] text-muted mb-1 block">{t("settings.agentName")}</label>
-                <input
-                  type="text"
-                  value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
-                  placeholder={t("settings.agentNamePlaceholder")}
-                  className={`${fieldClass} w-full`}
-                />
-              </div>
-              <div>
-                <label className="text-[12px] text-muted mb-1 block">{t("settings.skillsPath")}</label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={customPath}
-                    onChange={(e) => setCustomPath(e.target.value)}
-                    placeholder={t("settings.skillsPathPlaceholder")}
-                    className={`${fieldClass} min-w-0 flex-1 font-mono`}
-                  />
-                  <button
-                    onClick={() => handleBrowsePath(setCustomPath)}
-                    className={`${actionButtonClass} bg-surface-hover hover:bg-surface-active text-tertiary border-border`}
-                  >
-                    <FolderOpen className="w-3 h-3" />
-                    {t("settings.selectFolder")}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="text-[12px] text-muted mb-1 block">
-                  {t("settings.projectSkillsPath")}
-                </label>
-                <input
-                  type="text"
-                  value={customProjectPath}
-                  onChange={(e) => setCustomProjectPath(e.target.value)}
-                  placeholder={t("settings.projectSkillsPathPlaceholder")}
-                  className={`${fieldClass} w-full font-mono`}
-                />
-                <p className="mt-1 text-[12px] text-muted">
-                  {t("settings.projectSkillsPathDesc")}
+              <div className="min-w-0">
+                <h2 className="text-[14px] font-semibold text-primary">
+                  {t("settings.supportedAgents")}
+                </h2>
+                <p className="mt-0.5 text-[12px] text-muted tabular-nums">
+                  {t("settings.detectedAgents")} {installedTools.length}/{tools.length} · {t("settings.enabledAgents")} {enabledTools.length}
                 </p>
               </div>
-              <AgentIconPicker
-                value={customIcon}
-                onChange={setCustomIcon}
-                label={t("settings.agentIcon")}
-                noneLabel={t("settings.noIcon")}
-              />
-              <div className="flex justify-end">
-                <button
-                  onClick={handleAddCustomAgent}
-                  disabled={addingCustom || !customName.trim() || !customPath.trim()}
-                  className={`${actionButtonClass} bg-accent text-white border-accent hover:opacity-90 disabled:opacity-50`}
-                >
-                  {addingCustom ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
-                  {t("settings.addAgent")}
-                </button>
-              </div>
             </div>
-          )}
-
-          <div className="space-y-4">
-            {detectedTools.length > 0 && (
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="text-[13px] font-medium text-secondary">{t("settings.detectedAgentsSection")}</h3>
-                  <span className="text-[12px] text-muted tabular-nums">{detectedTools.length}</span>
-                </div>
-                <AgentGroupDnd
-                  items={detectedTools}
-                  sensors={dragSensors}
-                  dragLabel={t("settings.dragToReorder")}
-                  onDragEnd={handleAgentDragEnd}
-                  renderAgentCard={renderAgentCard}
-                />
-              </div>
-            )}
-
-            {undetectedTools.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowMoreAgents((value) => !value)}
-                  className="mb-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-secondary outline-none"
-                >
-                  {showMoreAgents ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                  {t("settings.otherAgentsSection", { count: undetectedTools.length })}
-                </button>
-                {showMoreAgents && (
-                  <AgentGroupDnd
-                    items={undetectedTools}
-                    sensors={dragSensors}
-                    dragLabel={t("settings.dragToReorder")}
-                    onDragEnd={handleAgentDragEnd}
-                    renderAgentCard={renderAgentCard}
-                  />
-                )}
-              </div>
-            )}
-
-            {customTools.length > 0 && (
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="text-[13px] font-medium text-secondary">{t("settings.customAgentsSection")}</h3>
-                  <span className="text-[12px] text-muted">{customTools.length}</span>
-                </div>
-                <AgentGroupDnd
-                  items={customTools}
-                  sensors={dragSensors}
-                  dragLabel={t("settings.dragToReorder")}
-                  onDragEnd={handleAgentDragEnd}
-                  renderAgentCard={renderAgentCard}
-                />
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate("/global-workspace")}
+              className="app-button-secondary gap-1.5 py-1.5"
+            >
+              <span>{t("agentHub.overview.viewAllAgents")}</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </section>
 
@@ -1999,6 +1290,31 @@ export function Settings() {
             </div>
           </div>
         </section>
+
+        {!isTauriRuntime() && (
+          <section>
+            <h2 className="app-section-title mb-2.5">
+              {t("agentHub.settings.demoTitle")}
+            </h2>
+            <div className="app-panel flex flex-wrap items-center justify-between gap-3 p-4">
+              <p className="min-w-[240px] flex-1 text-[13px] text-muted">
+                {t("agentHub.settings.demoDesc")}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.resetDemoState();
+                  await refreshAppData();
+                  toast.success(t("agentHub.settings.resetDemoDone"));
+                }}
+                className={`${actionButtonClass} bg-surface-hover hover:bg-surface-active text-secondary border-border`}
+              >
+                <RotateCcw className="w-3 h-3" />
+                {t("agentHub.settings.resetDemo")}
+              </button>
+            </div>
+          </section>
+        )}
       </div>
       {whatsNewOpen && (
         <WhatsNewDialog entries={currentRelease} onClose={() => setWhatsNewOpen(false)} />

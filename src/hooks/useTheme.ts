@@ -26,7 +26,7 @@ export function useTheme() {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark" || stored === "system")
       return stored;
-    return "system";
+    return "dark";
   });
 
   const resolvedTheme: ResolvedTheme =

@@ -1,0 +1,28 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Apple 式深色表面：微弱顶部高光，不做高饱和霓虹渐变 -->
+    <linearGradient id="nexo-bg" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A2B2D"/>
+      <stop offset="100%" stop-color="#18191A"/>
+    </linearGradient>
+    <linearGradient id="nexo-blue" x1="19" y1="20" x2="45" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B8EFF"/>
+      <stop offset="100%" stop-color="#1877F2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 超椭圆容器 -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#nexo-bg)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14.5" stroke="rgba(255,255,255,0.10)"/>
+
+  <!-- 底层：蓝色同步桥 -->
+  <line x1="19.5" y1="20.5" x2="44.5" y2="43.5"
+        stroke="url(#nexo-blue)" stroke-width="7.5" stroke-linecap="round"/>
+
+  <!-- 中心枢纽微节点（可选增强层） -->
+  <circle cx="32" cy="32" r="2.2" fill="#E4E6EB" fill-opacity="0.95"/>
+
+  <!-- 顶层：双端轨道（与蓝桥轻微压叠，产生层次） -->
+  <rect x="15.5" y="17" width="7" height="30" rx="3.5" fill="#E4E6EB"/>
+  <rect x="41.5" y="17" width="7" height="30" rx="3.5" fill="#E4E6EB"/>
+</svg>
